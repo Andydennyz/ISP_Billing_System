@@ -1,0 +1,12 @@
+services:
+  web:
+    build:
+      context: .
+      args:
+        VITE_CONVEX_URL: ${VITE_CONVEX_URL:?Set VITE_CONVEX_URL in .env}
+        VITE_HERCULES_OIDC_AUTHORITY: ${VITE_HERCULES_OIDC_AUTHORITY:?Set VITE_HERCULES_OIDC_AUTHORITY in .env}
+        VITE_HERCULES_OIDC_CLIENT_ID: ${VITE_HERCULES_OIDC_CLIENT_ID:?Set VITE_HERCULES_OIDC_CLIENT_ID in .env}
+        VITE_HERCULES_WEBSITE_ID: ${VITE_HERCULES_WEBSITE_ID:-}
+    ports:
+      - "${WEB_PORT:-8088}:80"
+    restart: unless-stopped
