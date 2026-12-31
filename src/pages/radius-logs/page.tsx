@@ -209,7 +209,7 @@ rest {
     tls = \${..tls}
   }
 }`}</pre>
-        <p className="text-xs text-muted-foreground">Replace <code className="bg-muted px-1 rounded">&lt;YOUR-CONVEX-HTTP-URL&gt;</code> with your Convex deployment HTTP URL (found in Hercules settings).</p>
+        <p className="text-xs text-muted-foreground">Replace <code className="bg-muted px-1 rounded">&lt;YOUR-CONVEX-HTTP-URL&gt;</code> with your Convex deployment HTTP URL (found in the Convex dashboard).</p>
       </div>
 
       <Unauthenticated>

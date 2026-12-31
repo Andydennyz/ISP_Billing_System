@@ -12,10 +12,8 @@ Add these frontend build variables to your ignored `.env` file:
 VITE_CONVEX_URL=https://your-deployment.convex.cloud
 VITE_HERCULES_OIDC_AUTHORITY=https://your-identity-provider
 VITE_HERCULES_OIDC_CLIENT_ID=your-client-id
-VITE_HERCULES_WEBSITE_ID=your-website-id
 ```
 
-`VITE_HERCULES_WEBSITE_ID` is optional and only affects social-preview images.
 The OIDC authority and client ID are public frontend configuration; do not put
 secrets in `VITE_` variables. Keep backend-only credentials in Convex.
 The backend also requires `PPPOE_CREDENTIAL_KEY` in Convex environment settings;
