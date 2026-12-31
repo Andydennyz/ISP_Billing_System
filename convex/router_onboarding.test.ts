@@ -9,6 +9,14 @@ const ROUTER_KEY = `${"R".repeat(43)}=`;
 
 async function setup(registered = true) {
   const t = convexTest(schema, modules);
+  const adminTokenIdentifier = "test|admin";
+  await t.run((ctx) =>
+    ctx.db.insert("users", {
+      tokenIdentifier: adminTokenIdentifier,
+      name: "Admin",
+      role: "admin",
+    }),
+  );
   const serverId = await t.run((ctx) =>
     ctx.db.insert("network_servers", {
       name: "Core",
@@ -22,7 +30,7 @@ async function setup(registered = true) {
       createdAt: new Date().toISOString(),
     }),
   );
-  return { t, serverId, admin: t.withIdentity({ name: "Admin" }) };
+  return { t, serverId, admin: t.withIdentity({ tokenIdentifier: adminTokenIdentifier }) };
 }
 
 const PPPOE = { interface: "ether2", network: "10.100.0.0/16" };

@@ -1,6 +1,7 @@
 import { query, mutation } from "./_generated/server";
 import { v } from "convex/values";
 import { paginationOptsValidator } from "convex/server";
+import { requireRole } from "./authorization";
 
 // ─── List packages with subscriber counts ────────────────────────────────────
 export const list = query({
@@ -18,6 +19,7 @@ export const list = query({
     search: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
+    await requireRole(ctx, ["operator"]);
     let allPackages = await ctx.db.query("packages").order("desc").collect();
 
     // Filter by type
@@ -71,6 +73,7 @@ export const list = query({
 export const listActive = query({
   args: {},
   handler: async (ctx) => {
+    await requireRole(ctx, ["operator", "support", "finance"]);
     return await ctx.db
       .query("packages")
       .withIndex("by_is_active", (q) => q.eq("isActive", true))
@@ -82,13 +85,18 @@ export const listActive = query({
 export const getById = query({
   args: { id: v.id("packages") },
   handler: async (ctx, args) => {
+    await requireRole(ctx, ["operator"]);
     const pkg = await ctx.db.get(args.id);
     if (!pkg) return null;
 
     const subscribers = await ctx.db.query("subscribers").collect();
     const assignedSubscribers = subscribers.filter((s) => s.packageId === args.id);
 
-    return { ...pkg, subscriberCount: assignedSubscribers.length, subscribers: assignedSubscribers.slice(0, 10) };
+    return {
+      ...pkg,
+      subscriberCount: assignedSubscribers.length,
+      subscribers: assignedSubscribers.slice(0, 10).map(({ pppoeUsername: _username, pppoePassword: _password, ...subscriber }) => subscriber),
+    };
   },
 });
 
@@ -96,6 +104,7 @@ export const getById = query({
 export const getStats = query({
   args: {},
   handler: async (ctx) => {
+    await requireRole(ctx, ["operator"]);
     const all = await ctx.db.query("packages").collect();
     return {
       total: all.length,
@@ -121,8 +130,7 @@ export const create = mutation({
     isActive: v.boolean(),
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthenticated");
+    const { identity } = await requireRole(ctx, ["operator"]);
 
     const id = await ctx.db.insert("packages", {
       ...args,
@@ -156,8 +164,7 @@ export const update = mutation({
     isActive: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthenticated");
+    const { identity } = await requireRole(ctx, ["operator"]);
 
     const { id, ...fields } = args;
     const updates = Object.fromEntries(
@@ -181,8 +188,7 @@ export const update = mutation({
 export const toggleActive = mutation({
   args: { id: v.id("packages"), isActive: v.boolean() },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthenticated");
+    const { identity } = await requireRole(ctx, ["operator"]);
 
     await ctx.db.patch(args.id, { isActive: args.isActive });
 
@@ -201,8 +207,7 @@ export const toggleActive = mutation({
 export const remove = mutation({
   args: { id: v.id("packages") },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthenticated");
+    const { identity } = await requireRole(ctx, ["operator"]);
 
     const pkg = await ctx.db.get(args.id);
 
@@ -234,8 +239,7 @@ export const bulkAssign = mutation({
     packageId: v.id("packages"),
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthenticated");
+    const { identity } = await requireRole(ctx, ["operator"]);
 
     const pkg = await ctx.db.get(args.packageId);
     if (!pkg) throw new Error("Package not found");

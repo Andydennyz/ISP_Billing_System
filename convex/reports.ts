@@ -1,10 +1,12 @@
 import { query } from "./_generated/server";
 import { v } from "convex/values";
+import { requireRole } from "./authorization";
 
 // ─── Revenue summary by month (configurable range) ────────────────────────────
 export const getRevenueReport = query({
   args: { months: v.optional(v.number()) },
   handler: async (ctx, args) => {
+    await requireRole(ctx, ["finance"]);
     const monthCount = args.months ?? 12;
     const now = new Date();
     const months: {
@@ -58,6 +60,7 @@ export const getRevenueReport = query({
 export const getSubscriberReport = query({
   args: {},
   handler: async (ctx) => {
+    await requireRole(ctx, ["finance"]);
     const subscribers = await ctx.db.query("subscribers").collect();
     const packages = await ctx.db.query("packages").collect();
 
@@ -111,6 +114,7 @@ export const getSubscriberReport = query({
 export const getTransactionReport = query({
   args: { days: v.optional(v.number()) },
   handler: async (ctx, args) => {
+    await requireRole(ctx, ["finance"]);
     const daysBack = args.days ?? 30;
     const cutoff = new Date();
     cutoff.setDate(cutoff.getDate() - daysBack);
@@ -164,6 +168,7 @@ export const getTransactionReport = query({
 export const exportSubscribers = query({
   args: {},
   handler: async (ctx) => {
+    await requireRole(ctx, ["finance"]);
     const subscribers = await ctx.db.query("subscribers").collect();
     const packages = await ctx.db.query("packages").collect();
     const pkgMap = new Map(packages.map((p) => [p._id, p]));
@@ -187,6 +192,7 @@ export const exportSubscribers = query({
 export const exportInvoices = query({
   args: {},
   handler: async (ctx) => {
+    await requireRole(ctx, ["finance"]);
     const invoices = await ctx.db.query("invoices").order("desc").take(2000);
     const subMap = new Map<string, string>();
 
@@ -212,6 +218,7 @@ export const exportInvoices = query({
 export const exportOverdueInvoices = query({
   args: {},
   handler: async (ctx) => {
+    await requireRole(ctx, ["finance"]);
     const invoices = await ctx.db
       .query("invoices")
       .withIndex("by_status", (q) => q.eq("status", "overdue"))
@@ -244,6 +251,7 @@ export const exportOverdueInvoices = query({
 export const getNetworkReport = query({
   args: { days: v.optional(v.number()) },
   handler: async (ctx, args) => {
+    await requireRole(ctx, ["operator"]);
     const daysBack = args.days ?? 7;
     const cutoff = new Date();
     cutoff.setDate(cutoff.getDate() - daysBack);
@@ -330,6 +338,7 @@ export const getNetworkReport = query({
 export const exportTransactions = query({
   args: {},
   handler: async (ctx) => {
+    await requireRole(ctx, ["finance"]);
     const txns = await ctx.db.query("transactions").order("desc").take(2000);
     const subIds = [...new Set(txns.map((t) => t.subscriberId).filter(Boolean))];
     const subMap = new Map<string, string>();

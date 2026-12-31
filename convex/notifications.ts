@@ -1,6 +1,7 @@
-import { query, mutation } from "./_generated/server";
-import { v } from "convex/values";
+import { internalMutation, query, mutation } from "./_generated/server";
+import { ConvexError, v } from "convex/values";
 import { paginationOptsValidator } from "convex/server";
+import { requireAdmin } from "./authorization";
 
 // ─── List notifications for current user ──────────────────────────────────────
 export const list = query({
@@ -51,6 +52,10 @@ export const markRead = mutation({
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) throw new Error("Unauthenticated");
+    const notification = await ctx.db.get(args.id);
+    if (!notification || notification.userId !== identity.tokenIdentifier) {
+      throw new ConvexError({ code: "NOT_FOUND", message: "Notification not found" });
+    }
     await ctx.db.patch(args.id, { read: true });
   },
 });
@@ -79,12 +84,16 @@ export const remove = mutation({
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) throw new Error("Unauthenticated");
+    const notification = await ctx.db.get(args.id);
+    if (!notification || notification.userId !== identity.tokenIdentifier) {
+      throw new ConvexError({ code: "NOT_FOUND", message: "Notification not found" });
+    }
     await ctx.db.delete(args.id);
   },
 });
 
 // ─── Create notification (internal helper, used by other mutations) ────────────
-export const create = mutation({
+export const create = internalMutation({
   args: {
     userId: v.string(),
     title: v.string(),
@@ -110,8 +119,7 @@ export const create = mutation({
 export const seedDemo = mutation({
   args: {},
   handler: async (ctx) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthenticated");
+    const { identity } = await requireAdmin(ctx);
 
     const demos = [
       { title: "New subscriber registered", message: "John Mwangi has signed up for a 10Mbps PPPoE plan.", type: "success" as const, link: "/subscribers" },

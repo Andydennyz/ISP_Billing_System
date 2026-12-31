@@ -1,24 +1,32 @@
-import { Authenticated, Unauthenticated, AuthLoading } from "convex/react";
+import { Authenticated, Unauthenticated, AuthLoading, useQuery } from "convex/react";
 import { SignInButton } from "@/components/ui/signin.tsx";
 import { Skeleton } from "@/components/ui/skeleton.tsx";
 import { motion } from "motion/react";
-import { Settings, User, Bell, ShieldCheck } from "lucide-react";
+import { Settings, User, Bell, ShieldCheck, Users } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils.ts";
+import { api } from "@/convex/_generated/api.js";
 import ProfileTab from "./_components/profile-tab.tsx";
 import NotificationsTab from "./_components/notifications-tab.tsx";
 import AuditLogsTab from "./_components/audit-logs-tab.tsx";
+import UserAccessTab from "./_components/user-access-tab.tsx";
 
 const TABS = [
   { id: "profile", label: "Profile", icon: User },
   { id: "notifications", label: "Notifications", icon: Bell },
   { id: "audit", label: "Audit Logs", icon: ShieldCheck },
+  { id: "users", label: "User Access", icon: Users },
 ] as const;
 
 type TabId = (typeof TABS)[number]["id"];
 
 function SettingsInner() {
   const [activeTab, setActiveTab] = useState<TabId>("profile");
+  const user = useQuery(api.settings.getCurrentUser, {});
+  const visibleTabs =
+    user?.role === "admin"
+      ? TABS
+      : TABS.filter((tab) => tab.id !== "users" && tab.id !== "audit");
 
   return (
     <div className="p-4 lg:p-6 space-y-5">
@@ -47,7 +55,7 @@ function SettingsInner() {
         transition={{ duration: 0.3, delay: 0.05 }}
         className="flex items-center gap-1 border-b border-border"
       >
-        {TABS.map((tab) => (
+        {visibleTabs.map((tab) => (
           <button
             key={tab.id}
             onClick={() => setActiveTab(tab.id)}
@@ -74,6 +82,7 @@ function SettingsInner() {
         {activeTab === "profile" && <ProfileTab />}
         {activeTab === "notifications" && <NotificationsTab />}
         {activeTab === "audit" && <AuditLogsTab />}
+        {activeTab === "users" && user?.role === "admin" && <UserAccessTab />}
       </motion.div>
     </div>
   );

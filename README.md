@@ -40,3 +40,28 @@ To stop the app:
 ```sh
 docker compose down
 ```
+
+## Backend roles and initial administrator
+
+Convex checks roles on the server for protected data queries and mutations.
+the roles are `admin`, `operator`, `finance`, and `support`. Administrators can
+manage every domain; operators manage network infrastructure and packages;
+finance users manage financial records and subscriber billing fields; support
+users manage tickets and subscriber support workflows, but cannot change
+subscriber billing fields or set opening balances. New subscribers start with
+zero balance. Legacy `staff` or unassigned accounts have no domain-management
+permissions until an administrator assigns a role.
+
+To bootstrap the first administrator:
+
+1. Sign in once so the app creates your Convex user record.
+2. In the Convex dashboard, copy that user's `tokenIdentifier` from the
+   `users` table.
+3. Set the backend-only Convex environment variable
+   `INITIAL_ADMIN_TOKEN_IDENTIFIER` to that exact value.
+4. Sign out and sign in again. The sign-in sync promotes only that configured
+   identity, and only while no administrator exists.
+5. Remove `INITIAL_ADMIN_TOKEN_IDENTIFIER` from the Convex environment after
+   the promotion. Administrators can assign roles in Settings > User Access.
+
+Do not set this value as a `VITE_` frontend variable.

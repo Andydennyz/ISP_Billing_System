@@ -1,8 +1,8 @@
 import { v } from "convex/values";
 import { internalMutation, query } from "./_generated/server";
-import { ConvexError } from "convex/values";
 import { paginationOptsValidator } from "convex/server";
 import { touchRouterRadius } from "./router_health.ts";
+import { requireRole } from "./authorization";
 
 // ─── Internal mutations called from HTTP actions ──────────────────────────────
 
@@ -96,8 +96,7 @@ export const listLogs = query({
     responseCode: v.optional(v.union(v.literal("accept"), v.literal("reject"), v.literal("error"))),
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new ConvexError({ message: "Not authenticated", code: "UNAUTHENTICATED" });
+    await requireRole(ctx, ["operator"]);
 
     let q = ctx.db.query("radius_logs").order("desc");
 

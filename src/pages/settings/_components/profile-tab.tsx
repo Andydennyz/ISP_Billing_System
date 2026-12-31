@@ -123,7 +123,7 @@ export default function ProfileTab() {
         </CardHeader>
         <CardContent className="space-y-3">
           {[
-            { label: "Role", value: user?.role ?? "operator" },
+            { label: "Role", value: user?.role ?? "unassigned" },
             { label: "Token ID", value: user?.tokenIdentifier?.slice(0, 40) + "…" },
           ].map((row) => (
             <div key={row.label} className="flex justify-between items-center py-2 border-b border-border/40 last:border-0">

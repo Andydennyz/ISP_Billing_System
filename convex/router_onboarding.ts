@@ -1,6 +1,6 @@
 import { v, ConvexError } from "convex/values";
 import { internalMutation, internalQuery, mutation, query } from "./_generated/server";
-import type { MutationCtx, QueryCtx } from "./_generated/server";
+import type { MutationCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel.d.ts";
 import {
   INTERFACE_PATTERN,
@@ -10,6 +10,7 @@ import {
   parseCustomerNetwork,
   slugifyIdentity,
 } from "./router_network.ts";
+import { requireRole } from "./authorization";
 
 const MAX_ROUTERS_PER_SERVER = 253;
 
@@ -21,11 +22,6 @@ function randomHex(bytes: number): string {
 
 function badRequest(message: string): ConvexError<{ message: string; code: string }> {
   return new ConvexError({ message, code: "BAD_REQUEST" });
-}
-
-async function requireIdentity(ctx: QueryCtx): Promise<void> {
-  const identity = await ctx.auth.getUserIdentity();
-  if (!identity) throw new ConvexError({ message: "Not authenticated", code: "UNAUTHENTICATED" });
 }
 
 const serviceValidator = v.union(
@@ -71,7 +67,7 @@ export const create = mutation({
     hotspot: serviceValidator,
   },
   handler: async (ctx, args): Promise<Id<"routers">> => {
-    await requireIdentity(ctx);
+    await requireRole(ctx, ["operator"]);
 
     const name = args.name.trim();
     if (name.length < 2 || name.length > 60) throw badRequest("Router name must be 2-60 characters");
@@ -123,7 +119,7 @@ export const create = mutation({
 export const getScriptInfo = query({
   args: { id: v.id("routers") },
   handler: async (ctx, args) => {
-    await requireIdentity(ctx);
+    await requireRole(ctx, ["operator"]);
     const router = await ctx.db.get("routers", args.id);
     if (!router || !router.serverId) return null;
     const server = await ctx.db.get("network_servers", router.serverId);
@@ -167,7 +163,7 @@ export const getScriptInfo = query({
 export const issueNewToken = mutation({
   args: { id: v.id("routers") },
   handler: async (ctx, args) => {
-    await requireIdentity(ctx);
+    await requireRole(ctx, ["operator"]);
     const router = await ctx.db.get("routers", args.id);
     if (!router || !router.serverId) {
       throw new ConvexError({ message: "Router not found", code: "NOT_FOUND" });

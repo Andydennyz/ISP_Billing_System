@@ -2,6 +2,7 @@ import { query, mutation } from "./_generated/server";
 import { v } from "convex/values";
 import { paginationOptsValidator } from "convex/server";
 import type { Id } from "./_generated/dataModel.d.ts";
+import { requireRole } from "./authorization";
 
 // ─── Invoice list with filters ────────────────────────────────────────────────
 export const listInvoices = query({
@@ -19,6 +20,7 @@ export const listInvoices = query({
     search: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
+    await requireRole(ctx, ["finance"]);
     let page;
 
     if (args.status && args.status !== "all") {
@@ -65,6 +67,7 @@ export const listInvoices = query({
 export const getInvoiceStats = query({
   args: {},
   handler: async (ctx) => {
+    await requireRole(ctx, ["finance"]);
     const all = await ctx.db.query("invoices").collect();
     const now = new Date();
     const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
@@ -105,6 +108,7 @@ export const getInvoiceStats = query({
 export const getMonthlyRevenue = query({
   args: {},
   handler: async (ctx) => {
+    await requireRole(ctx, ["finance"]);
     const invoices = await ctx.db
       .query("invoices")
       .withIndex("by_status", (q) => q.eq("status", "paid"))
@@ -142,6 +146,7 @@ export const getMonthlyRevenue = query({
 export const getInvoiceById = query({
   args: { id: v.id("invoices") },
   handler: async (ctx, args) => {
+    await requireRole(ctx, ["finance"]);
     const inv = await ctx.db.get(args.id);
     if (!inv) return null;
     const subscriber = await ctx.db.get(inv.subscriberId);
@@ -165,8 +170,7 @@ export const createInvoice = mutation({
     ),
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthenticated");
+    const { identity } = await requireRole(ctx, ["finance"]);
 
     // Auto-generate invoice number
     const count = (await ctx.db.query("invoices").collect()).length;
@@ -209,8 +213,7 @@ export const updateInvoice = mutation({
     ),
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthenticated");
+    const { identity } = await requireRole(ctx, ["finance"]);
 
     const { id, ...fields } = args;
     const updates: Record<string, unknown> = Object.fromEntries(
@@ -239,8 +242,7 @@ export const updateInvoice = mutation({
 export const markAsPaid = mutation({
   args: { ids: v.array(v.id("invoices")) },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthenticated");
+    const { identity } = await requireRole(ctx, ["finance"]);
 
     const now = new Date().toISOString();
     for (const id of args.ids) {
@@ -261,8 +263,7 @@ export const markAsPaid = mutation({
 export const deleteInvoice = mutation({
   args: { id: v.id("invoices") },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthenticated");
+    const { identity } = await requireRole(ctx, ["finance"]);
     const inv = await ctx.db.get(args.id);
     await ctx.db.delete(args.id);
 
@@ -281,10 +282,14 @@ export const deleteInvoice = mutation({
 export const getSubscribersList = query({
   args: {},
   handler: async (ctx) => {
+    await requireRole(ctx, ["finance"]);
     return await ctx.db
       .query("subscribers")
       .withIndex("by_status", (q) => q.eq("status", "active"))
-      .collect();
+      .collect()
+      .then((subscribers) =>
+        subscribers.map(({ _id, name, phone, monthlyFee }) => ({ _id, name, phone, monthlyFee })),
+      );
   },
 });
 
@@ -295,8 +300,7 @@ export const generateMonthlyInvoices = mutation({
     description: v.optional(v.string()),
   },
   handler: async (ctx, args): Promise<{ created: number; skipped: number }> => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthenticated");
+    const { identity } = await requireRole(ctx, ["finance"]);
 
     const subscribers = await ctx.db
       .query("subscribers")
@@ -360,8 +364,7 @@ export const generateMonthlyInvoices = mutation({
 export const markOverdueInvoices = mutation({
   args: {},
   handler: async (ctx): Promise<number> => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthenticated");
+    const { identity } = await requireRole(ctx, ["finance"]);
 
     const now = new Date().toISOString();
     const pending = await ctx.db
@@ -404,8 +407,7 @@ export const recordPayment = mutation({
     notes: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthenticated");
+    const { identity } = await requireRole(ctx, ["finance"]);
 
     const invoice = await ctx.db.get(args.invoiceId);
     if (!invoice) throw new Error("Invoice not found");

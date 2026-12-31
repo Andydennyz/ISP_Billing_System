@@ -2,6 +2,7 @@ import { query, mutation } from "./_generated/server";
 import { v } from "convex/values";
 import { paginationOptsValidator } from "convex/server";
 import type { Id } from "./_generated/dataModel.d.ts";
+import { requireRole } from "./authorization";
 
 // ─── Paginated list with filters ─────────────────────────────────────────────
 export const list = query({
@@ -37,6 +38,7 @@ export const list = query({
     search: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
+    await requireRole(ctx, ["finance"]);
     let page;
     if (args.status && args.status !== "all") {
       page = await ctx.db
@@ -85,6 +87,7 @@ export const list = query({
 export const getStats = query({
   args: {},
   handler: async (ctx) => {
+    await requireRole(ctx, ["finance"]);
     const all = await ctx.db.query("transactions").collect();
 
     const now = new Date();
@@ -124,6 +127,7 @@ export const getStats = query({
 export const getDailyVolume = query({
   args: {},
   handler: async (ctx) => {
+    await requireRole(ctx, ["finance"]);
     const now = new Date();
     const days: { label: string; key: string; volume: number; count: number }[] = [];
 
@@ -181,8 +185,7 @@ export const create = mutation({
     notes: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthenticated");
+    const { identity } = await requireRole(ctx, ["finance"]);
 
     const id = await ctx.db.insert("transactions", {
       ...args,
@@ -227,8 +230,7 @@ export const updateStatus = mutation({
     status: v.union(v.literal("completed"), v.literal("pending"), v.literal("failed")),
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthenticated");
+    const { identity } = await requireRole(ctx, ["finance"]);
     await ctx.db.patch(args.id, { status: args.status });
 
     await ctx.db.insert("audit_logs", {
@@ -246,8 +248,7 @@ export const updateStatus = mutation({
 export const remove = mutation({
   args: { id: v.id("transactions") },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthenticated");
+    const { identity } = await requireRole(ctx, ["finance"]);
     await ctx.db.delete(args.id);
 
     await ctx.db.insert("audit_logs", {
@@ -265,7 +266,9 @@ export const remove = mutation({
 export const getSubscribersList = query({
   args: {},
   handler: async (ctx) => {
-    return await ctx.db.query("subscribers").order("asc").take(200);
+    await requireRole(ctx, ["finance"]);
+    const subscribers = await ctx.db.query("subscribers").order("asc").take(200);
+    return subscribers.map(({ _id, name, phone }) => ({ _id, name, phone }));
   },
 });
 
@@ -273,6 +276,7 @@ export const getSubscribersList = query({
 export const getOpenInvoices = query({
   args: { subscriberId: v.optional(v.id("subscribers")) },
   handler: async (ctx, args) => {
+    await requireRole(ctx, ["finance"]);
     if (args.subscriberId) {
       return await ctx.db
         .query("invoices")

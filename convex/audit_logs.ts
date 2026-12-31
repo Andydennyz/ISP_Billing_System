@@ -1,6 +1,7 @@
 import { query } from "./_generated/server";
 import { v } from "convex/values";
 import { paginationOptsValidator } from "convex/server";
+import { requireAdmin } from "./authorization";
 
 // ─── List audit logs (paginated) ───────────────────────────────────────────────
 export const list = query({
@@ -10,6 +11,7 @@ export const list = query({
     search: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
+    await requireAdmin(ctx);
     const page = await ctx.db
       .query("audit_logs")
       .order("desc")
@@ -37,6 +39,7 @@ export const list = query({
 export const getStats = query({
   args: {},
   handler: async (ctx) => {
+    await requireAdmin(ctx);
     const all = await ctx.db.query("audit_logs").collect();
     const now = new Date();
     const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
@@ -58,6 +61,7 @@ export const getStats = query({
 export const getResources = query({
   args: {},
   handler: async (ctx) => {
+    await requireAdmin(ctx);
     const all = await ctx.db.query("audit_logs").take(500);
     return [...new Set(all.map((l) => l.resource))];
   },

@@ -1,7 +1,15 @@
 import { query, mutation } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { paginationOptsValidator } from "convex/server";
 import type { Id } from "./_generated/dataModel.d.ts";
+import { requireRole } from "./authorization";
+
+function withoutPppoeCredentials<T extends { pppoeUsername?: string; pppoePassword?: string }>(
+  subscriber: T,
+) {
+  const { pppoeUsername: _username, pppoePassword: _password, ...safeSubscriber } = subscriber;
+  return safeSubscriber;
+}
 
 // ─── List with search + filter ───────────────────────────────────────────────
 export const list = query({
@@ -22,6 +30,7 @@ export const list = query({
     search: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
+    await requireRole(ctx, ["support", "finance"]);
     let queryBuilder = ctx.db.query("subscribers");
 
     // Filter by status using index
@@ -52,7 +61,7 @@ export const list = query({
       const enriched = await Promise.all(
         filtered.map(async (s) => {
           const pkg = s.packageId ? await ctx.db.get(s.packageId) : null;
-          return { ...s, packageName: pkg?.name ?? null, packageSpeed: pkg?.speed ?? null };
+          return { ...withoutPppoeCredentials(s), packageName: pkg?.name ?? null, packageSpeed: pkg?.speed ?? null };
         }),
       );
 
@@ -81,7 +90,7 @@ export const list = query({
     const enriched = await Promise.all(
       filtered.map(async (s) => {
         const pkg = s.packageId ? await ctx.db.get(s.packageId) : null;
-        return { ...s, packageName: pkg?.name ?? null, packageSpeed: pkg?.speed ?? null };
+        return { ...withoutPppoeCredentials(s), packageName: pkg?.name ?? null, packageSpeed: pkg?.speed ?? null };
       }),
     );
 
@@ -93,6 +102,7 @@ export const list = query({
 export const getById = query({
   args: { id: v.id("subscribers") },
   handler: async (ctx, args) => {
+    await requireRole(ctx, ["support", "finance"]);
     const sub = await ctx.db.get(args.id);
     if (!sub) return null;
     const pkg = sub.packageId ? await ctx.db.get(sub.packageId) : null;
@@ -112,7 +122,7 @@ export const getById = query({
       .take(5);
 
     return {
-      ...sub,
+      ...withoutPppoeCredentials(sub),
       package: pkg,
       invoices,
       transactions,
@@ -124,6 +134,7 @@ export const getById = query({
 export const getPackages = query({
   args: {},
   handler: async (ctx) => {
+    await requireRole(ctx, ["support", "finance"]);
     return await ctx.db
       .query("packages")
       .withIndex("by_is_active", (q) => q.eq("isActive", true))
@@ -135,6 +146,7 @@ export const getPackages = query({
 export const getStats = query({
   args: {},
   handler: async (ctx) => {
+    await requireRole(ctx, ["support", "finance"]);
     const all = await ctx.db.query("subscribers").collect();
     return {
       total: all.length,
@@ -172,8 +184,13 @@ export const create = mutation({
     notes: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthenticated");
+    const { identity, user } = await requireRole(ctx, ["support"]);
+    if (user.role !== "admin" && args.balance !== 0) {
+      throw new ConvexError({
+        code: "FORBIDDEN",
+        message: "Opening subscriber balance must be zero; record payments through finance transactions",
+      });
+    }
 
     const id = await ctx.db.insert("subscribers", {
       ...args,
@@ -222,10 +239,30 @@ export const update = mutation({
     notes: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthenticated");
+    const { identity, user } = await requireRole(ctx, ["support", "finance"]);
 
     const { id, ...fields } = args;
+
+    const existing = await ctx.db.get(id);
+    if (!existing) throw new Error("Subscriber not found");
+
+    const hasFinancialChanges =
+      (fields.monthlyFee !== undefined && fields.monthlyFee !== existing.monthlyFee) ||
+      (fields.balance !== undefined && fields.balance !== existing.balance);
+    const hasNonFinancialChanges = Object.entries(fields).some(
+      ([field, value]) =>
+        value !== undefined &&
+        field !== "monthlyFee" &&
+        field !== "balance" &&
+        existing[field as keyof typeof existing] !== value,
+    );
+    if (
+      user.role !== "admin" &&
+      ((user.role === "support" && hasFinancialChanges) ||
+        (user.role === "finance" && hasNonFinancialChanges))
+    ) {
+      throw new Error("Insufficient permissions");
+    }
 
     // Remove undefined values
     const updates = Object.fromEntries(
@@ -257,8 +294,7 @@ export const updateStatus = mutation({
     ),
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthenticated");
+    const { identity } = await requireRole(ctx, ["support"]);
 
     for (const id of args.ids) {
       await ctx.db.patch(id, { status: args.status });
@@ -278,8 +314,7 @@ export const updateStatus = mutation({
 export const remove = mutation({
   args: { id: v.id("subscribers") },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthenticated");
+    const { identity } = await requireRole(ctx, ["support"]);
 
     const sub = await ctx.db.get(args.id);
     await ctx.db.delete(args.id);

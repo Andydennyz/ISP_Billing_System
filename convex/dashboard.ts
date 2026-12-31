@@ -1,5 +1,6 @@
 import { query } from "./_generated/server";
 import { v } from "convex/values";
+import { requireRole } from "./authorization";
 
 type DashboardStats = {
   totalSubscribers: number;
@@ -41,6 +42,7 @@ type RecentTransaction = {
 export const getStats = query({
   args: {},
   handler: async (ctx): Promise<DashboardStats> => {
+    await requireRole(ctx, ["finance"]);
     const subscribers = await ctx.db.query("subscribers").collect();
     const active = subscribers.filter((s) => s.status === "active").length;
     const suspended = subscribers.filter((s) => s.status === "suspended").length;
@@ -106,6 +108,7 @@ export const getStats = query({
 export const getRevenueChart = query({
   args: { days: v.optional(v.number()) },
   handler: async (ctx, args): Promise<RevenueDataPoint[]> => {
+    await requireRole(ctx, ["finance"]);
     const daysBack = args.days ?? 30;
     const now = new Date();
     const startDate = new Date(now);
@@ -147,6 +150,7 @@ export const getRevenueChart = query({
 export const getRecentTransactions = query({
   args: {},
   handler: async (ctx): Promise<RecentTransaction[]> => {
+    await requireRole(ctx, ["finance"]);
     const transactions = await ctx.db.query("transactions").order("desc").take(8);
 
     const result = await Promise.all(
@@ -176,6 +180,7 @@ export const getRecentTransactions = query({
 export const getSubscriberBreakdown = query({
   args: {},
   handler: async (ctx) => {
+    await requireRole(ctx, ["finance"]);
     const subscribers = await ctx.db.query("subscribers").collect();
     return {
       active: subscribers.filter((s) => s.status === "active").length,

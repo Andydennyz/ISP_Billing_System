@@ -1,6 +1,7 @@
 import { v, ConvexError } from "convex/values";
 import { internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import { applyPeerHandshakes } from "./router_health.ts";
+import { requireRole } from "./authorization";
 
 const SUBNET_PATTERN = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.0\/24$/;
 const HOST_PATTERN = /^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$/;
@@ -25,18 +26,13 @@ function serverIpForSubnet(subnet: string): string {
   return `${octets.join(".")}.1`;
 }
 
-async function requireIdentity(ctx: { auth: { getUserIdentity: () => Promise<unknown> } }): Promise<void> {
-  const identity = await ctx.auth.getUserIdentity();
-  if (!identity) throw new ConvexError({ message: "Not authenticated", code: "UNAUTHENTICATED" });
-}
-
 // ─── Admin-facing (dashboard) ────────────────────────────────────────────────
 
 /** Lists servers WITHOUT secrets (token, RADIUS secret). */
 export const list = query({
   args: {},
   handler: async (ctx) => {
-    await requireIdentity(ctx);
+    await requireRole(ctx, ["operator"]);
     const servers = await ctx.db.query("network_servers").order("desc").take(50);
     return servers.map((s) => ({
       _id: s._id,
@@ -62,7 +58,7 @@ export const list = query({
 export const getInstallInfo = query({
   args: { id: v.id("network_servers") },
   handler: async (ctx, args) => {
-    await requireIdentity(ctx);
+    await requireRole(ctx, ["operator"]);
     const server = await ctx.db.get(args.id);
     if (!server) return null;
     return {
@@ -80,7 +76,7 @@ export const create = mutation({
     tunnelSubnet: v.string(),
   },
   handler: async (ctx, args) => {
-    await requireIdentity(ctx);
+    await requireRole(ctx, ["operator"]);
 
     const name = args.name.trim();
     const endpointHost = args.endpointHost.trim();
@@ -107,7 +103,7 @@ export const create = mutation({
 export const remove = mutation({
   args: { id: v.id("network_servers") },
   handler: async (ctx, args) => {
-    await requireIdentity(ctx);
+    await requireRole(ctx, ["operator"]);
     const attached = await ctx.db
       .query("routers")
       .withIndex("by_server", (q) => q.eq("serverId", args.id))

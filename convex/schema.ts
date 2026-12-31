@@ -6,7 +6,15 @@ export default defineSchema({
     tokenIdentifier: v.string(),
     name: v.optional(v.string()),
     email: v.optional(v.string()),
-    role: v.optional(v.union(v.literal("admin"), v.literal("staff"), v.literal("operator"))),
+    role: v.optional(
+      v.union(
+        v.literal("admin"),
+        v.literal("staff"),
+        v.literal("operator"),
+        v.literal("finance"),
+        v.literal("support"),
+      ),
+    ),
     avatar: v.optional(v.string()),
     companyName: v.optional(v.string()),
   }).index("by_token", ["tokenIdentifier"]),

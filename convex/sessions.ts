@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import { query, mutation } from "./_generated/server";
-import { ConvexError } from "convex/values";
 import { paginationOptsValidator } from "convex/server";
+import { requireRole } from "./authorization";
 
 export const list = query({
   args: {
@@ -10,8 +10,7 @@ export const list = query({
     status: v.optional(v.union(v.literal("active"), v.literal("stopped"), v.literal("interim"))),
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new ConvexError({ message: "Not authenticated", code: "UNAUTHENTICATED" });
+    await requireRole(ctx, ["operator"]);
 
     let baseQuery;
     if (args.routerId) {
@@ -44,8 +43,7 @@ export const list = query({
 export const getActiveSummary = query({
   args: {},
   handler: async (ctx) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new ConvexError({ message: "Not authenticated", code: "UNAUTHENTICATED" });
+    await requireRole(ctx, ["operator"]);
 
     const active = await ctx.db
       .query("router_sessions")
@@ -72,8 +70,7 @@ export const getActiveSummary = query({
 export const markDisconnected = mutation({
   args: { sessionId: v.id("router_sessions") },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new ConvexError({ message: "Not authenticated", code: "UNAUTHENTICATED" });
+    await requireRole(ctx, ["operator"]);
     await ctx.db.patch(args.sessionId, {
       status: "stopped",
       stopTime: new Date().toISOString(),

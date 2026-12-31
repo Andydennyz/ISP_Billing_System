@@ -1,6 +1,7 @@
 import { query, mutation } from "./_generated/server";
 import { v } from "convex/values";
 import { paginationOptsValidator } from "convex/server";
+import { requireRole } from "./authorization";
 
 // ─── List tickets with filters ────────────────────────────────────────────────
 export const list = query({
@@ -36,6 +37,7 @@ export const list = query({
     search: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
+    await requireRole(ctx, ["support"]);
     let page;
     if (args.status && args.status !== "all") {
       page = await ctx.db
@@ -85,6 +87,7 @@ export const list = query({
 export const getStats = query({
   args: {},
   handler: async (ctx) => {
+    await requireRole(ctx, ["support"]);
     const all = await ctx.db.query("tickets").collect();
     return {
       total: all.length,
@@ -127,8 +130,7 @@ export const create = mutation({
     assignedTo: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthenticated");
+    const { identity } = await requireRole(ctx, ["support"]);
 
     const id = await ctx.db.insert("tickets", {
       ...args,
@@ -181,8 +183,7 @@ export const update = mutation({
     assignedTo: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthenticated");
+    const { identity } = await requireRole(ctx, ["support"]);
 
     const { id, ...fields } = args;
     const updates: Record<string, unknown> = Object.fromEntries(
@@ -210,8 +211,7 @@ export const update = mutation({
 export const remove = mutation({
   args: { id: v.id("tickets") },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthenticated");
+    const { identity } = await requireRole(ctx, ["support"]);
     const ticket = await ctx.db.get(args.id);
     await ctx.db.delete(args.id);
 
@@ -230,6 +230,8 @@ export const remove = mutation({
 export const getSubscribersList = query({
   args: {},
   handler: async (ctx) => {
-    return await ctx.db.query("subscribers").order("asc").take(200);
+    await requireRole(ctx, ["support"]);
+    const subscribers = await ctx.db.query("subscribers").order("asc").take(200);
+    return subscribers.map(({ _id, name, phone }) => ({ _id, name, phone }));
   },
 });

@@ -1,5 +1,6 @@
 import { query, mutation } from "./_generated/server";
 import { v } from "convex/values";
+import { requireRole } from "./authorization";
 
 // ─── Get onboarding state for the current user ────────────────────────────────
 export const getProgress = query({
@@ -86,8 +87,7 @@ export const createStarterPackage = mutation({
     description: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthenticated");
+    const { identity } = await requireRole(ctx, ["operator"]);
 
     const id = await ctx.db.insert("packages", {
       ...args,
@@ -123,8 +123,7 @@ export const createStarterDevice = mutation({
     location: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthenticated");
+    const { identity } = await requireRole(ctx, ["operator"]);
 
     const id = await ctx.db.insert("network_devices", {
       ...args,
@@ -158,8 +157,7 @@ export const createStarterSubscriber = mutation({
     ipAddress: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthenticated");
+    const { identity } = await requireRole(ctx, ["support"]);
 
     const id = await ctx.db.insert("subscribers", {
       ...args,

@@ -1,6 +1,7 @@
 import { query, mutation } from "./_generated/server";
 import { v } from "convex/values";
 import { paginationOptsValidator } from "convex/server";
+import { requireRole } from "./authorization";
 
 const deviceTypeValidator = v.union(
   v.literal("router"),
@@ -20,6 +21,7 @@ const statusValidator = v.union(
 export const getStats = query({
   args: {},
   handler: async (ctx) => {
+    await requireRole(ctx, ["operator"]);
     const all = await ctx.db.query("network_devices").collect();
     return {
       total: all.length,
@@ -43,6 +45,7 @@ export const list = query({
     search: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
+    await requireRole(ctx, ["operator"]);
     let page;
     if (args.status && args.status !== "all") {
       page = await ctx.db
@@ -74,7 +77,10 @@ export const list = query({
 // ─── Get single device ─────────────────────────────────────────────────────────
 export const get = query({
   args: { id: v.id("network_devices") },
-  handler: async (ctx, args) => ctx.db.get(args.id),
+  handler: async (ctx, args) => {
+    await requireRole(ctx, ["operator"]);
+    return ctx.db.get(args.id);
+  },
 });
 
 // ─── Create ────────────────────────────────────────────────────────────────────
@@ -88,8 +94,7 @@ export const create = mutation({
     notes: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthenticated");
+    const { identity } = await requireRole(ctx, ["operator"]);
 
     const id = await ctx.db.insert("network_devices", {
       ...args,
@@ -122,8 +127,7 @@ export const update = mutation({
     notes: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthenticated");
+    const { identity } = await requireRole(ctx, ["operator"]);
 
     const { id, ...fields } = args;
     const updates: Record<string, string | undefined> = Object.fromEntries(
@@ -149,8 +153,7 @@ export const update = mutation({
 export const remove = mutation({
   args: { id: v.id("network_devices") },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthenticated");
+    const { identity } = await requireRole(ctx, ["operator"]);
 
     const device = await ctx.db.get(args.id);
     await ctx.db.delete(args.id);
@@ -173,8 +176,7 @@ export const toggleStatus = mutation({
     status: statusValidator,
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthenticated");
+    const { identity } = await requireRole(ctx, ["operator"]);
 
     await ctx.db.patch(args.id, {
       status: args.status,

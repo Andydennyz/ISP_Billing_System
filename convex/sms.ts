@@ -1,6 +1,7 @@
 import { query, mutation } from "./_generated/server";
 import { v } from "convex/values";
 import { paginationOptsValidator } from "convex/server";
+import { requireRole } from "./authorization";
 
 // ─── List SMS logs ────────────────────────────────────────────────────────────
 export const list = query({
@@ -26,6 +27,7 @@ export const list = query({
     search: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
+    await requireRole(ctx, ["support", "finance"]);
     let page;
     if (args.status && args.status !== "all") {
       page = await ctx.db
@@ -69,6 +71,7 @@ export const list = query({
 export const getStats = query({
   args: {},
   handler: async (ctx) => {
+    await requireRole(ctx, ["support", "finance"]);
     const all = await ctx.db.query("sms_logs").collect();
     const totalCost = all.reduce((s, l) => s + (l.cost ?? 0), 0);
 
@@ -108,8 +111,7 @@ export const sendBulk = mutation({
     targetGroup: v.string(),
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthenticated");
+    const { identity } = await requireRole(ctx, ["support"]);
 
     // Fetch target subscribers
     let subscribers;
@@ -176,8 +178,7 @@ export const sendSingle = mutation({
     subscriberId: v.optional(v.id("subscribers")),
   },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Unauthenticated");
+    const { identity } = await requireRole(ctx, ["support"]);
 
     const id = await ctx.db.insert("sms_logs", {
       recipient: args.recipient,
