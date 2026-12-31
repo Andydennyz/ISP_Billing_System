@@ -2,7 +2,8 @@ import { query, mutation } from "./_generated/server";
 import { ConvexError, v } from "convex/values";
 import { paginationOptsValidator } from "convex/server";
 import type { Id } from "./_generated/dataModel.d.ts";
-import { requireRole } from "./authorization";
+import { requireAdmin, requireRole } from "./authorization";
+import { encryptPppoePassword, isEncryptedPppoePassword } from "./credential_crypto";
 
 function withoutPppoeCredentials<T extends { pppoeUsername?: string; pppoePassword?: string }>(
   subscriber: T,
@@ -209,6 +210,85 @@ export const create = mutation({
     });
 
     return id;
+  },
+});
+
+export const setPppoeCredentials = mutation({
+  args: {
+    id: v.id("subscribers"),
+    username: v.string(),
+    password: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const { identity } = await requireRole(ctx, ["operator"]);
+    const username = args.username.trim();
+    if (!username || username.length > 128) {
+      throw new ConvexError({ code: "BAD_REQUEST", message: "PPPoE username must be 1-128 characters" });
+    }
+    if (!args.password || args.password.length > 256) {
+      throw new ConvexError({ code: "BAD_REQUEST", message: "PPPoE password must be 1-256 characters" });
+    }
+
+    const subscriber = await ctx.db.get(args.id);
+    if (!subscriber) throw new ConvexError({ code: "NOT_FOUND", message: "Subscriber not found" });
+    if (subscriber.connectionType === "static") {
+      throw new ConvexError({
+        code: "BAD_REQUEST",
+        message: "Static subscribers do not use PPPoE credentials",
+      });
+    }
+
+    const existing = await ctx.db
+      .query("subscribers")
+      .withIndex("by_pppoe_username", (q) => q.eq("pppoeUsername", username))
+      .take(2);
+    if (existing.some((record) => record._id !== subscriber._id)) {
+      throw new ConvexError({ code: "CONFLICT", message: "PPPoE username is already in use" });
+    }
+
+    await ctx.db.patch(subscriber._id, {
+      pppoeUsername: username,
+      pppoePassword: await encryptPppoePassword(args.password),
+    });
+    await ctx.db.insert("audit_logs", {
+      userId: identity.tokenIdentifier,
+      action: "set_pppoe_credentials",
+      resource: "subscriber",
+      resourceId: subscriber._id,
+      details: "Updated PPPoE credentials",
+      createdAt: new Date().toISOString(),
+    });
+  },
+});
+
+export const encryptLegacyPppoeCredentials = mutation({
+  args: { paginationOpts: paginationOptsValidator },
+  handler: async (ctx, args) => {
+    const { identity } = await requireAdmin(ctx);
+    const page = await ctx.db.query("subscribers").order("asc").paginate(args.paginationOpts);
+    let updated = 0;
+
+    for (const subscriber of page.page) {
+      const password = subscriber.pppoePassword;
+      if (password && !isEncryptedPppoePassword(password)) {
+        await ctx.db.patch(subscriber._id, {
+          pppoePassword: await encryptPppoePassword(password),
+        });
+        updated++;
+      }
+    }
+
+    if (updated > 0) {
+      await ctx.db.insert("audit_logs", {
+        userId: identity.tokenIdentifier,
+        action: "encrypt_pppoe_credentials",
+        resource: "subscriber",
+        details: `Encrypted PPPoE passwords for ${updated} subscribers`,
+        createdAt: new Date().toISOString(),
+      });
+    }
+
+    return { updated, continueCursor: page.continueCursor, isDone: page.isDone };
   },
 });
 

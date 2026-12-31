@@ -9,6 +9,8 @@
  */
 
 import type * as audit_logs from "../audit_logs.js";
+import type * as authorization from "../authorization.js";
+import type * as credential_crypto from "../credential_crypto.js";
 import type * as dashboard from "../dashboard.js";
 import type * as financials from "../financials.js";
 import type * as http from "../http.js";
@@ -43,6 +45,8 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   audit_logs: typeof audit_logs;
+  authorization: typeof authorization;
+  credential_crypto: typeof credential_crypto;
   dashboard: typeof dashboard;
   financials: typeof financials;
   http: typeof http;

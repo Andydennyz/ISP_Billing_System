@@ -1,8 +1,9 @@
 import { httpRouter } from "convex/server";
 import { httpAction } from "./_generated/server";
 import { internal } from "./_generated/api";
-import type { ActionCtx, QueryCtx } from "./_generated/server";
-import { getAuthToken } from "./http_utils.ts";
+import type { ActionCtx } from "./_generated/server";
+import type { Id } from "./_generated/dataModel.d.ts";
+import { getAuthToken, redactSensitiveJson } from "./http_utils.ts";
 import { registerServerRoutes } from "./server_routes.ts";
 import { registerRouterRoutes } from "./router_routes.ts";
 
@@ -13,39 +14,10 @@ registerRouterRoutes(http);
 
 // RADIUS endpoints expose subscriber credentials, so only a registered network
 // server (holding its token) may call them.
-async function isRegisteredServer(ctx: ActionCtx, req: Request): Promise<boolean> {
+async function getRegisteredServerId(ctx: ActionCtx, req: Request): Promise<Id<"network_servers"> | null> {
   const token = getAuthToken(req);
-  if (!token) return false;
-  const serverId = await ctx.runQuery(internal.servers.findByToken, { token });
-  return serverId !== null;
-}
-
-// ─── Helpers ─────────────────────────────────────────────────────────────────
-
-async function findSubscriberByUsername(ctx: QueryCtx, username: string) {
-  // Try pppoe_username field first; fall back to searching by name or phone
-  // Subscribers can have a pppoe/hotspot username stored in their record
-  const subs = await ctx.db.query("subscribers").collect();
-  return subs.find(
-    (s) =>
-      s.pppoeUsername === username ||
-      s.phone === username ||
-      s.email === username,
-  ) ?? null;
-}
-
-async function findRouterByNas(ctx: QueryCtx, nasIdentifier?: string, nasIp?: string) {
-  if (nasIdentifier) {
-    return await ctx.db
-      .query("routers")
-      .withIndex("by_nas_identifier", (q) => q.eq("nasIdentifier", nasIdentifier))
-      .first();
-  }
-  if (nasIp) {
-    const routers = await ctx.db.query("routers").collect();
-    return routers.find((r) => r.ipAddress === nasIp) ?? null;
-  }
-  return null;
+  if (!token) return null;
+  return await ctx.runQuery(internal.servers.findByToken, { token });
 }
 
 function jsonResponse(body: unknown, status = 200) {
@@ -64,7 +36,8 @@ http.route({
   path: "/api/radius/authorize",
   method: "POST",
   handler: httpAction(async (ctx, req) => {
-    if (!(await isRegisteredServer(ctx, req))) return jsonResponse({ reply_message: "Unauthorized" }, 401);
+    const serverId = await getRegisteredServerId(ctx, req);
+    if (!serverId) return jsonResponse({ reply_message: "Unauthorized" }, 401);
     let body: Record<string, string> = {};
     try {
       body = (await req.json()) as Record<string, string>;
@@ -72,7 +45,9 @@ http.route({
       return jsonResponse({ reply_message: "Invalid JSON" }, 400);
     }
 
-    const username: string = body["User-Name"] ?? body.username ?? "";
+    const username = typeof body["User-Name"] === "string"
+      ? body["User-Name"]
+      : typeof body.username === "string" ? body.username : "";
     const nasIdentifier: string | undefined = body["NAS-Identifier"] ?? body.nas_identifier;
     const nasIpAddress: string | undefined = body["NAS-IP-Address"] ?? body.nas_ip;
 
@@ -80,14 +55,18 @@ http.route({
       return jsonResponse({ reply_message: "Missing User-Name" }, 400);
     }
 
-    // Look up subscriber
-    const subscriber = await ctx.runQuery(internal.radius_helpers.findSubscriberByUsername, { username });
     const router = await ctx.runQuery(internal.radius_helpers.findRouterByNas, {
+      serverId,
       nasIdentifier,
       nasIpAddress,
     });
+    const requestAttrs = redactSensitiveJson(body);
+    if (!router) return jsonResponse({ reply_message: "Unknown NAS for this network server" }, 403);
 
-    const requestAttrs = JSON.stringify(body);
+    const subscriber = await ctx.runQuery(internal.radius_helpers.findSubscriberByUsername, {
+      username,
+      includeCredential: true,
+    });
 
     if (!subscriber) {
       await ctx.runMutation(internal.radius.logAndReject, {
@@ -117,12 +96,33 @@ http.route({
       return jsonResponse({ reply_message: `Account ${subscriber.status}` }, 403);
     }
 
+    if (!subscriber.pppoePassword || subscriber.connectionType === "static") {
+      await ctx.runMutation(internal.radius.logAndReject, {
+        type: "authorize",
+        username,
+        nasIdentifier,
+        nasIpAddress,
+        requestAttrs,
+        responseCode: "reject",
+        rejectReason: "PPPoE credentials are not configured",
+        routerId: router?._id,
+      });
+      return jsonResponse({ reply_message: "Credentials are not configured" }, 403);
+    }
+
+    if (subscriber.pppoePasswordNeedsEncryption) {
+      await ctx.runMutation(internal.radius_helpers.encryptLegacyPppoePassword, {
+        subscriberId: subscriber._id,
+        expectedPassword: subscriber.pppoePassword,
+      });
+    }
+
     // Load package for bandwidth limits
     const pkg = subscriber.packageId ? await ctx.runQuery(internal.radius_helpers.getPackage, { packageId: subscriber.packageId }) : null;
 
     // Build RADIUS reply attributes
     const replyAttrs: Record<string, string | number> = {
-      "Cleartext-Password": subscriber.pppoePassword ?? "",
+      "Cleartext-Password": subscriber.pppoePassword,
     };
 
     if (subscriber.ipAddress) {
@@ -138,7 +138,7 @@ http.route({
       replyAttrs["WISPr-Bandwidth-Max-Up"] = pkg.uploadSpeed * 1000000;
     }
 
-    const responseAttrs = JSON.stringify(replyAttrs);
+    const responseAttrs = redactSensitiveJson(replyAttrs);
 
     await ctx.runMutation(internal.radius.logAndAccept, {
       type: "authorize",
@@ -171,7 +171,8 @@ http.route({
   path: "/api/radius/authenticate",
   method: "POST",
   handler: httpAction(async (ctx, req) => {
-    if (!(await isRegisteredServer(ctx, req))) return jsonResponse({ reply_message: "Unauthorized" }, 401);
+    const serverId = await getRegisteredServerId(ctx, req);
+    if (!serverId) return jsonResponse({ reply_message: "Unauthorized" }, 401);
     let body: Record<string, string> = {};
     try {
       body = (await req.json()) as Record<string, string>;
@@ -179,17 +180,28 @@ http.route({
       return jsonResponse({ reply_message: "Invalid JSON" }, 400);
     }
 
-    const username: string = body["User-Name"] ?? body.username ?? "";
-    const password: string = body["User-Password"] ?? body.password ?? "";
+    const username = typeof body["User-Name"] === "string"
+      ? body["User-Name"]
+      : typeof body.username === "string" ? body.username : "";
+    const password = typeof body["User-Password"] === "string"
+      ? body["User-Password"]
+      : typeof body.password === "string" ? body.password : "";
     const nasIdentifier: string | undefined = body["NAS-Identifier"] ?? body.nas_identifier;
     const nasIpAddress: string | undefined = body["NAS-IP-Address"] ?? body.nas_ip;
 
-    if (!username) return jsonResponse({ reply_message: "Missing User-Name" }, 400);
+    if (!username || !password) return jsonResponse({ reply_message: "Missing credentials" }, 400);
 
-    const subscriber = await ctx.runQuery(internal.radius_helpers.findSubscriberByUsername, { username });
-    const router = await ctx.runQuery(internal.radius_helpers.findRouterByNas, { nasIdentifier, nasIpAddress });
-
-    const requestAttrs = JSON.stringify({ ...body, "User-Password": "***" });
+    const requestAttrs = redactSensitiveJson(body);
+    const router = await ctx.runQuery(internal.radius_helpers.findRouterByNas, {
+      serverId,
+      nasIdentifier,
+      nasIpAddress,
+    });
+    if (!router) return jsonResponse({ reply_message: "Unknown NAS for this network server" }, 403);
+    const subscriber = await ctx.runQuery(internal.radius_helpers.findSubscriberByUsername, {
+      username,
+      includeCredential: true,
+    });
 
     if (!subscriber) {
       await ctx.runMutation(internal.radius.logAndReject, {
@@ -219,7 +231,21 @@ http.route({
       return jsonResponse({ reply_message: `Account ${subscriber.status}` }, 403);
     }
 
-    const storedPassword = subscriber.pppoePassword ?? "";
+    if (!subscriber.pppoePassword || subscriber.connectionType === "static") {
+      await ctx.runMutation(internal.radius.logAndReject, {
+        type: "authenticate",
+        username,
+        nasIdentifier,
+        nasIpAddress,
+        requestAttrs,
+        responseCode: "reject",
+        rejectReason: "PPPoE credentials are not configured",
+        routerId: router?._id,
+      });
+      return jsonResponse({ reply_message: "Authentication failed" }, 401);
+    }
+
+    const storedPassword = subscriber.pppoePassword;
     if (storedPassword !== password) {
       await ctx.runMutation(internal.radius.logAndReject, {
         type: "authenticate",
@@ -232,6 +258,13 @@ http.route({
         routerId: router?._id,
       });
       return jsonResponse({ reply_message: "Authentication failed" }, 401);
+    }
+
+    if (subscriber.pppoePasswordNeedsEncryption) {
+      await ctx.runMutation(internal.radius_helpers.encryptLegacyPppoePassword, {
+        subscriberId: subscriber._id,
+        expectedPassword: storedPassword,
+      });
     }
 
     await ctx.runMutation(internal.radius.logAndAccept, {
@@ -253,7 +286,8 @@ http.route({
   path: "/api/radius/accounting",
   method: "POST",
   handler: httpAction(async (ctx, req) => {
-    if (!(await isRegisteredServer(ctx, req))) return jsonResponse({ reply_message: "Unauthorized" }, 401);
+    const serverId = await getRegisteredServerId(ctx, req);
+    if (!serverId) return jsonResponse({ reply_message: "Unauthorized" }, 401);
     let body: Record<string, string | number> = {};
     try {
       body = (await req.json()) as Record<string, string | number>;
@@ -271,8 +305,16 @@ http.route({
       return jsonResponse({ reply_message: "Missing Acct-Session-Id or User-Name" }, 400);
     }
 
-    const subscriber = await ctx.runQuery(internal.radius_helpers.findSubscriberByUsername, { username });
-    const router = await ctx.runQuery(internal.radius_helpers.findRouterByNas, { nasIdentifier, nasIpAddress });
+    const router = await ctx.runQuery(internal.radius_helpers.findRouterByNas, {
+      serverId,
+      nasIdentifier,
+      nasIpAddress,
+    });
+    if (!router) return jsonResponse({ reply_message: "Unknown NAS for this network server" }, 403);
+    const subscriber = await ctx.runQuery(internal.radius_helpers.findSubscriberByUsername, {
+      username,
+      includeCredential: false,
+    });
 
     const sessionStatus = statusType === "stop" ? "stopped" : statusType === "interim-update" ? "interim" : "active";
     const now = new Date().toISOString();

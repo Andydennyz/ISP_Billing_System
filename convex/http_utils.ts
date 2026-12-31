@@ -45,3 +45,29 @@ export async function readJsonObject(req: Request): Promise<Record<string, unkno
     return null;
   }
 }
+
+function redactSensitiveValues(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(redactSensitiveValues);
+  if (typeof value !== "object" || value === null) return value;
+
+  return Object.fromEntries(
+    Object.entries(value).map(([key, child]) => [
+      key,
+      /password|secret/i.test(key) ? "[REDACTED]" : redactSensitiveValues(child),
+    ]),
+  );
+}
+
+export function redactSensitiveJson(value: unknown): string {
+  return JSON.stringify(redactSensitiveValues(value)) ?? "[REDACTED]";
+}
+
+export function redactStoredSensitiveJson(value: string): string {
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (typeof parsed !== "object" || parsed === null) return "[REDACTED]";
+    return redactSensitiveJson(parsed);
+  } catch {
+    return "[REDACTED]";
+  }
+}

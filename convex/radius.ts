@@ -1,8 +1,9 @@
 import { v } from "convex/values";
-import { internalMutation, query } from "./_generated/server";
+import { internalMutation, mutation, query } from "./_generated/server";
 import { paginationOptsValidator } from "convex/server";
 import { touchRouterRadius } from "./router_health.ts";
-import { requireRole } from "./authorization";
+import { requireAdmin, requireRole } from "./authorization";
+import { redactSensitiveJson, redactStoredSensitiveJson } from "./http_utils";
 
 // ─── Internal mutations called from HTTP actions ──────────────────────────────
 
@@ -107,6 +108,52 @@ export const listLogs = query({
         .order("desc");
     }
 
-    return await q.paginate(args.paginationOpts);
+    const page = await q.paginate(args.paginationOpts);
+    return {
+      ...page,
+      page: page.page.map((log) => ({
+        ...log,
+        requestAttrs: log.requestAttrs
+          ? redactStoredSensitiveJson(log.requestAttrs)
+          : undefined,
+        responseAttrs: log.responseAttrs
+          ? redactStoredSensitiveJson(log.responseAttrs)
+          : undefined,
+      })),
+    };
+  },
+});
+
+export const redactLegacyCredentialLogs = mutation({
+  args: { paginationOpts: paginationOptsValidator },
+  handler: async (ctx, args) => {
+    const { identity } = await requireAdmin(ctx);
+    const page = await ctx.db.query("radius_logs").order("asc").paginate(args.paginationOpts);
+    let updated = 0;
+
+    for (const log of page.page) {
+      const requestAttrs = log.requestAttrs
+        ? redactStoredSensitiveJson(log.requestAttrs)
+        : undefined;
+      const responseAttrs = log.responseAttrs
+        ? redactStoredSensitiveJson(log.responseAttrs)
+        : undefined;
+      if (requestAttrs !== log.requestAttrs || responseAttrs !== log.responseAttrs) {
+        await ctx.db.patch(log._id, { requestAttrs, responseAttrs });
+        updated++;
+      }
+    }
+
+    if (updated > 0) {
+      await ctx.db.insert("audit_logs", {
+        userId: identity.tokenIdentifier,
+        action: "redact_radius_credentials",
+        resource: "radius_logs",
+        details: `Redacted sensitive attributes in ${updated} RADIUS logs`,
+        createdAt: new Date().toISOString(),
+      });
+    }
+
+    return { updated, continueCursor: page.continueCursor, isDone: page.isDone };
   },
 });

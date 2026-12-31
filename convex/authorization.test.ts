@@ -1,6 +1,6 @@
 import { convexTest } from "convex-test";
 import { describe, expect, it, vi } from "vitest";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import schema from "./schema";
 import { modules } from "./test.setup";
 
@@ -116,6 +116,189 @@ describe("server-side role enforcement", () => {
         balance: 100,
       }),
     ).rejects.toThrow(/Opening subscriber balance must be zero/);
+  });
+
+  it("authenticates subscriber queries and excludes PPPoE credentials from responses", async () => {
+    const t = convexTest(schema, modules);
+    await addUser(t, SUPPORT_ID, "support");
+    const subscriberId = await t.run((ctx) =>
+      ctx.db.insert("subscribers", {
+        name: "Credential test",
+        phone: "+254700000000",
+        status: "active",
+        connectionType: "pppoe",
+        monthlyFee: 1500,
+        balance: 0,
+        isOnline: false,
+        pppoeUsername: "secret-user",
+        pppoePassword: "secret-password",
+        createdAt: new Date().toISOString(),
+      }),
+    );
+
+    await expect(
+      t.query(api.subscribers.getById, { id: subscriberId }),
+    ).rejects.toThrow(/Not authenticated/);
+
+    const support = t.withIdentity({ tokenIdentifier: SUPPORT_ID });
+    const result = await support.query(api.subscribers.getById, { id: subscriberId });
+    expect(result).not.toHaveProperty("pppoeUsername");
+    expect(result).not.toHaveProperty("pppoePassword");
+
+    const page = await support.query(api.subscribers.list, {
+      paginationOpts: { numItems: 10, cursor: null },
+    });
+    expect(page.page[0]).not.toHaveProperty("pppoeUsername");
+    expect(page.page[0]).not.toHaveProperty("pppoePassword");
+  });
+
+  it("encrypts credentials on update and exposes plaintext only to internal RADIUS lookup", async () => {
+    const t = convexTest(schema, modules);
+    await addUser(t, OPERATOR_ID, "operator");
+    await addUser(t, SUPPORT_ID, "support");
+    const subscriberId = await t.run((ctx) =>
+      ctx.db.insert("subscribers", {
+        name: "Credential test",
+        phone: "+254700000000",
+        status: "active",
+        connectionType: "pppoe",
+        monthlyFee: 1500,
+        balance: 0,
+        isOnline: false,
+        createdAt: new Date().toISOString(),
+      }),
+    );
+    vi.stubEnv("PPPOE_CREDENTIAL_KEY", "test-key-that-is-at-least-32-chars");
+
+    const operator = t.withIdentity({ tokenIdentifier: OPERATOR_ID });
+    await operator.mutation(api.subscribers.setPppoeCredentials, {
+      id: subscriberId,
+      username: "radius-user",
+      password: "network-password",
+    });
+
+    const stored = await t.run((ctx) => ctx.db.get(subscriberId));
+    expect(stored?.pppoePassword).toMatch(/^enc:v1:/);
+    expect(stored?.pppoePassword).not.toContain("network-password");
+    const authLookup = await t.query(internal.radius_helpers.findSubscriberByUsername, {
+      username: "radius-user",
+      includeCredential: true,
+    });
+    expect(authLookup).toMatchObject({ pppoePassword: "network-password" });
+    expect(
+      await t.query(internal.radius_helpers.findSubscriberByUsername, {
+        username: "+254700000000",
+        includeCredential: true,
+      }),
+    ).toBeNull();
+    const support = t.withIdentity({ tokenIdentifier: SUPPORT_ID });
+    const publicRecord = await support.query(api.subscribers.getById, { id: subscriberId });
+    expect(publicRecord).not.toHaveProperty("pppoePassword");
+  });
+
+  it("redacts historical credentials from RADIUS log queries and storage migration", async () => {
+    const t = convexTest(schema, modules);
+    await addUser(t, OPERATOR_ID, "operator");
+    await addUser(t, SUPPORT_ID, "admin");
+    const logId = await t.run((ctx) =>
+      ctx.db.insert("radius_logs", {
+        type: "authenticate",
+        username: "radius-user",
+        responseCode: "accept",
+        requestAttrs: '{"User-Password":"old-request-password"}',
+        responseAttrs: '{"Cleartext-Password":"old-response-password","reply":"ok"}',
+        createdAt: new Date().toISOString(),
+      }),
+    );
+
+    const operator = t.withIdentity({ tokenIdentifier: OPERATOR_ID });
+    const logs = await operator.query(api.radius.listLogs, {
+      paginationOpts: { numItems: 10, cursor: null },
+    });
+    expect(logs.page[0].requestAttrs).not.toContain("old-request-password");
+    expect(logs.page[0].responseAttrs).not.toContain("old-response-password");
+
+    const admin = t.withIdentity({ tokenIdentifier: SUPPORT_ID });
+    await admin.mutation(api.radius.redactLegacyCredentialLogs, {
+      paginationOpts: { numItems: 10, cursor: null },
+    });
+    const storedLog = await t.run((ctx) => ctx.db.get(logId));
+    expect(storedLog?.requestAttrs).not.toContain("old-request-password");
+    expect(storedLog?.responseAttrs).not.toContain("old-response-password");
+  });
+
+  it("scopes internal RADIUS lookups to the authenticated server and its NAS", async () => {
+    const t = convexTest(schema, modules);
+    const { serverId, otherServerId } = await t.run(async (ctx) => {
+      const createServer = (token: string) =>
+        ctx.db.insert("network_servers", {
+          name: token,
+          endpointHost: "radius.example.com",
+          wireguardPort: 51820,
+          tunnelSubnet: "10.200.0.0/24",
+          serverTunnelIp: "10.200.0.1",
+          radiusSecret: "secret",
+          registrationToken: token,
+          createdAt: new Date().toISOString(),
+        });
+      const serverId = await createServer("server-a");
+      const otherServerId = await createServer("server-b");
+      await ctx.db.insert("routers", {
+        name: "Router A",
+        tunnelIp: "10.200.0.2/32",
+        serverPublicKey: "server-key",
+        serverEndpoint: "radius.example.com:51820",
+        serverTunnelIp: "10.200.0.1/32",
+        allowedIPs: "10.200.0.1/32",
+        radiusSecret: "secret",
+        nasIdentifier: "router-a",
+        status: "unknown",
+        serverId,
+        createdAt: new Date().toISOString(),
+      });
+      return { serverId, otherServerId };
+    });
+
+    expect(
+      await t.query(internal.radius_helpers.findRouterByNas, {
+        serverId,
+        nasIdentifier: "router-a",
+      }),
+    ).not.toBeNull();
+    expect(
+      await t.query(internal.radius_helpers.findRouterByNas, {
+        serverId: otherServerId,
+        nasIdentifier: "router-a",
+      }),
+    ).toBeNull();
+  });
+
+  it("fails closed when legacy records share a PPPoE username", async () => {
+    const t = convexTest(schema, modules);
+    await t.run(async (ctx) => {
+      const insertSubscriber = (name: string) =>
+        ctx.db.insert("subscribers", {
+          name,
+          phone: `+25470000000${name.length}`,
+          status: "active" as const,
+          connectionType: "pppoe" as const,
+          monthlyFee: 1500,
+          balance: 0,
+          isOnline: false,
+          pppoeUsername: "duplicate-radius-user",
+          pppoePassword: "password",
+          createdAt: new Date().toISOString(),
+        });
+      await insertSubscriber("Subscriber One");
+      await insertSubscriber("Subscriber Two");
+    });
+
+    await expect(
+      t.query(internal.radius_helpers.findSubscriberByUsername, {
+        username: "duplicate-radius-user",
+        includeCredential: true,
+      }),
+    ).resolves.toBeNull();
   });
 
   it("bootstraps only the configured identity and only before an admin exists", async () => {

@@ -18,6 +18,8 @@ VITE_HERCULES_WEBSITE_ID=your-website-id
 `VITE_HERCULES_WEBSITE_ID` is optional and only affects social-preview images.
 The OIDC authority and client ID are public frontend configuration; do not put
 secrets in `VITE_` variables. Keep backend-only credentials in Convex.
+The backend also requires `PPPOE_CREDENTIAL_KEY` in Convex environment settings;
+see [PPPoE credential protection](#pppoe-credential-protection).
 
 Build and start the container:
 
@@ -51,6 +53,40 @@ users manage tickets and subscriber support workflows, but cannot change
 subscriber billing fields or set opening balances. New subscribers start with
 zero balance. Legacy `staff` or unassigned accounts have no domain-management
 permissions until an administrator assigns a role.
+
+### PPPoE credential protection
+
+The RADIUS authorize endpoint must provide FreeRADIUS a `Cleartext-Password`,
+and the authenticate endpoint compares the submitted PAP password. The current
+RADIUS design therefore needs plaintext briefly inside the network
+authentication path; it must not be returned to dashboard queries or included
+in logs. Passwords are stored encrypted with AES-GCM using a random nonce and a
+server-only key. This protects database exports, but not a compromised Convex
+function runtime.
+
+Before using real subscriber credentials:
+
+1. Generate a high-entropy key (at least 32 characters) and set it as the
+   Convex deployment environment variable `PPPOE_CREDENTIAL_KEY` using the
+   Convex dashboard or `npx convex env set PPPOE_CREDENTIAL_KEY`. Do not put it
+   in a `VITE_` variable or commit it. Keep a    secure backup: encrypted values cannot be decrypted if the key is lost.
+   Changing the key requires a separately planned decrypt/re-encrypt migration;
+   do not rotate it directly.
+2. Encrypt existing plaintext subscriber credentials by calling
+   `api.subscribers.encryptLegacyPppoeCredentials` as an administrator with
+   `{ paginationOpts: { numItems: 100, cursor: null } }`. Continue with each
+   returned `continueCursor` until `isDone` is true.
+3. Redact credentials from historical RADIUS logs using
+   `api.radius.redactLegacyCredentialLogs` with the same pagination procedure.
+
+Operators set or rotate credentials with
+`api.subscribers.setPppoeCredentials`; plaintext is never returned by that
+mutation. RADIUS lookup is internal-only, matches the configured PPPoE
+username (not phone or email), and requires the request's NAS to belong to the
+server identified by its token. For a design that never
+retrieves plaintext, replace the current RADIUS flow with a verified
+hash-based credential scheme supported by the chosen FreeRADIUS PAP/CHAP
+configuration; do not switch to one-way hashes without protocol-level tests.
 
 To bootstrap the first administrator:
 

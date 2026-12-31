@@ -43,14 +43,15 @@ export default defineSchema({
     lastSeen: v.optional(v.string()),
     notes: v.optional(v.string()),
     address: v.optional(v.string()),
-    // PPPoE / Hotspot credentials for RADIUS authentication
+    // The password is AES-GCM ciphertext (enc:v1) at rest; legacy plaintext is migrated.
     pppoeUsername: v.optional(v.string()),
     pppoePassword: v.optional(v.string()),
     createdAt: v.string(),
   })
     .index("by_status", ["status"])
     .index("by_connection_type", ["connectionType"])
-    .index("by_is_online", ["isOnline"]),
+    .index("by_is_online", ["isOnline"])
+    .index("by_pppoe_username", ["pppoeUsername"]),
 
   packages: defineTable({
     name: v.string(),
