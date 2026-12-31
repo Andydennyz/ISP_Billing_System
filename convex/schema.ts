@@ -51,6 +51,8 @@ export default defineSchema({
     .index("by_status", ["status"])
     .index("by_connection_type", ["connectionType"])
     .index("by_is_online", ["isOnline"])
+    .index("by_status_and_connection_type", ["status", "connectionType"])
+    .index("by_package", ["packageId"])
     .index("by_pppoe_username", ["pppoeUsername"]),
 
   packages: defineTable({
@@ -109,7 +111,13 @@ export default defineSchema({
     createdAt: v.string(),
   })
     .index("by_subscriber", ["subscriberId"])
-    .index("by_status", ["status"]),
+    .index("by_status", ["status"])
+    .index("by_method", ["method"])
+    .index("by_type", ["type"])
+    .index("by_status_and_method", ["status", "method"])
+    .index("by_status_and_type", ["status", "type"])
+    .index("by_method_and_type", ["method", "type"])
+    .index("by_status_and_method_and_type", ["status", "method", "type"]),
 
   tickets: defineTable({
     subscriberId: v.optional(v.id("subscribers")),

@@ -32,70 +32,76 @@ export const list = query({
   },
   handler: async (ctx, args) => {
     await requireRole(ctx, ["support", "finance"]);
-    let queryBuilder = ctx.db.query("subscribers");
+    const status = args.status && args.status !== "all" ? args.status : undefined;
+    const connectionType =
+      args.connectionType && args.connectionType !== "all" ? args.connectionType : undefined;
+    const createOrderedQuery = () => {
+      const queryBuilder =
+        status && connectionType
+          ? ctx.db
+              .query("subscribers")
+              .withIndex("by_status_and_connection_type", (q) =>
+                q.eq("status", status).eq("connectionType", connectionType),
+              )
+          : status
+            ? ctx.db
+                .query("subscribers")
+                .withIndex("by_status", (q) => q.eq("status", status))
+            : connectionType
+              ? ctx.db
+                  .query("subscribers")
+                  .withIndex("by_connection_type", (q) =>
+                    q.eq("connectionType", connectionType),
+                  )
+              : ctx.db.query("subscribers");
+      return queryBuilder.order("desc");
+    };
+    const search = args.search?.toLowerCase();
 
-    // Filter by status using index
-    if (args.status && args.status !== "all") {
-      const results = await queryBuilder
-        .withIndex("by_status", (q) => q.eq("status", args.status as "active" | "suspended" | "expired" | "pending"))
-        .order("desc")
-        .paginate(args.paginationOpts);
-
-      // Apply additional filters in memory
-      const filtered = results.page.filter((s) => {
-        if (args.connectionType && args.connectionType !== "all") {
-          if (s.connectionType !== args.connectionType) return false;
-        }
-        if (args.search) {
-          const q = args.search.toLowerCase();
-          return (
-            s.name.toLowerCase().includes(q) ||
-            s.phone.toLowerCase().includes(q) ||
-            (s.email?.toLowerCase().includes(q) ?? false) ||
-            (s.ipAddress?.toLowerCase().includes(q) ?? false)
-          );
-        }
-        return true;
-      });
-
-      // Enrich with package info
+    if (search) {
+      const matchingSubscribers = (await createOrderedQuery().collect()).filter(
+        (subscriber) =>
+          subscriber.name.toLowerCase().includes(search) ||
+          subscriber.phone.toLowerCase().includes(search) ||
+          (subscriber.email?.toLowerCase().includes(search) ?? false) ||
+          (subscriber.ipAddress?.toLowerCase().includes(search) ?? false),
+      );
+      const cursor = args.paginationOpts.cursor;
+      const start = cursor === null ? 0 : Number(cursor);
+      if (!Number.isSafeInteger(start) || start < 0) {
+        throw new ConvexError({ code: "BAD_REQUEST", message: "Invalid search pagination cursor" });
+      }
+      const end = Math.min(start + args.paginationOpts.numItems, matchingSubscribers.length);
       const enriched = await Promise.all(
-        filtered.map(async (s) => {
-          const pkg = s.packageId ? await ctx.db.get(s.packageId) : null;
-          return { ...withoutPppoeCredentials(s), packageName: pkg?.name ?? null, packageSpeed: pkg?.speed ?? null };
+        matchingSubscribers.slice(start, end).map(async (subscriber) => {
+          const pkg = subscriber.packageId ? await ctx.db.get(subscriber.packageId) : null;
+          return {
+            ...withoutPppoeCredentials(subscriber),
+            packageName: pkg?.name ?? null,
+            packageSpeed: pkg?.speed ?? null,
+          };
         }),
       );
-
-      return { ...results, page: enriched };
+      const isDone = end >= matchingSubscribers.length;
+      return {
+        page: enriched,
+        isDone,
+        continueCursor: isDone ? "" : String(end),
+      };
     }
 
-    // No status filter — collect all and filter in memory
-    const allSubs = await queryBuilder.order("desc").paginate(args.paginationOpts);
-
-    const filtered = allSubs.page.filter((s) => {
-      if (args.connectionType && args.connectionType !== "all") {
-        if (s.connectionType !== args.connectionType) return false;
-      }
-      if (args.search) {
-        const q = args.search.toLowerCase();
-        return (
-          s.name.toLowerCase().includes(q) ||
-          s.phone.toLowerCase().includes(q) ||
-          (s.email?.toLowerCase().includes(q) ?? false) ||
-          (s.ipAddress?.toLowerCase().includes(q) ?? false)
-        );
-      }
-      return true;
-    });
-
+    const page = await createOrderedQuery().paginate(args.paginationOpts);
     const enriched = await Promise.all(
-      filtered.map(async (s) => {
-        const pkg = s.packageId ? await ctx.db.get(s.packageId) : null;
-        return { ...withoutPppoeCredentials(s), packageName: pkg?.name ?? null, packageSpeed: pkg?.speed ?? null };
+      page.page.map(async (subscriber) => {
+        const pkg = subscriber.packageId ? await ctx.db.get(subscriber.packageId) : null;
+        return {
+          ...withoutPppoeCredentials(subscriber),
+          packageName: pkg?.name ?? null,
+          packageSpeed: pkg?.speed ?? null,
+        };
       }),
     );
-
-    return { ...allSubs, page: enriched };
+    return { ...page, page: enriched };
   },
 });
 

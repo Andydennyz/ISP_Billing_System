@@ -44,16 +44,23 @@ export const list = query({
       );
     }
 
-    // Enrich with subscriber count
-    const enriched = await Promise.all(
-      allPackages.map(async (pkg) => {
-        const subscribers = await ctx.db
-          .query("subscribers")
-          .collect();
-        const count = subscribers.filter((s) => s.packageId === pkg._id).length;
-        return { ...pkg, subscriberCount: count };
-      }),
-    );
+    const subscribers = await ctx.db
+      .query("subscribers")
+      .withIndex("by_package")
+      .collect();
+    const subscriberCounts = new Map<string, number>();
+    for (const subscriber of subscribers) {
+      if (subscriber.packageId) {
+        subscriberCounts.set(
+          subscriber.packageId,
+          (subscriberCounts.get(subscriber.packageId) ?? 0) + 1,
+        );
+      }
+    }
+    const enriched = allPackages.map((pkg) => ({
+      ...pkg,
+      subscriberCount: subscriberCounts.get(pkg._id) ?? 0,
+    }));
 
     // Manual pagination
     const { cursor, numItems } = args.paginationOpts;
@@ -89,8 +96,11 @@ export const getById = query({
     const pkg = await ctx.db.get(args.id);
     if (!pkg) return null;
 
-    const subscribers = await ctx.db.query("subscribers").collect();
-    const assignedSubscribers = subscribers.filter((s) => s.packageId === args.id);
+    const assignedSubscribers = await ctx.db
+      .query("subscribers")
+      .withIndex("by_package", (q) => q.eq("packageId", args.id))
+      .order("asc")
+      .collect();
 
     return {
       ...pkg,
@@ -212,11 +222,12 @@ export const remove = mutation({
     const pkg = await ctx.db.get(args.id);
 
     // Unassign from subscribers first
-    const subscribers = await ctx.db.query("subscribers").collect();
+    const subscribers = await ctx.db
+      .query("subscribers")
+      .withIndex("by_package", (q) => q.eq("packageId", args.id))
+      .collect();
     for (const sub of subscribers) {
-      if (sub.packageId === args.id) {
-        await ctx.db.patch(sub._id, { packageId: undefined });
-      }
+      await ctx.db.patch(sub._id, { packageId: undefined });
     }
 
     await ctx.db.delete(args.id);

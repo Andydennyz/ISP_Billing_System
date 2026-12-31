@@ -1,7 +1,6 @@
 import { query, mutation } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { paginationOptsValidator } from "convex/server";
-import type { Id } from "./_generated/dataModel.d.ts";
 import { requireRole } from "./authorization";
 
 // ─── Paginated list with filters ─────────────────────────────────────────────
@@ -39,47 +38,112 @@ export const list = query({
   },
   handler: async (ctx, args) => {
     await requireRole(ctx, ["finance"]);
-    let page;
-    if (args.status && args.status !== "all") {
-      page = await ctx.db
-        .query("transactions")
-        .withIndex("by_status", (q) =>
-          q.eq("status", args.status as "completed" | "pending" | "failed"),
-        )
-        .order("desc")
-        .paginate(args.paginationOpts);
-    } else {
-      page = await ctx.db.query("transactions").order("desc").paginate(args.paginationOpts);
+    const status = args.status && args.status !== "all" ? args.status : undefined;
+    const method = args.method && args.method !== "all" ? args.method : undefined;
+    const type = args.type && args.type !== "all" ? args.type : undefined;
+    const createOrderedQuery = () => {
+      const queryBuilder =
+        status && method && type
+          ? ctx.db
+              .query("transactions")
+              .withIndex("by_status_and_method_and_type", (q) =>
+                q.eq("status", status).eq("method", method).eq("type", type),
+              )
+          : status && method
+            ? ctx.db
+                .query("transactions")
+                .withIndex("by_status_and_method", (q) =>
+                  q.eq("status", status).eq("method", method),
+                )
+            : status && type
+              ? ctx.db
+                  .query("transactions")
+                  .withIndex("by_status_and_type", (q) =>
+                    q.eq("status", status).eq("type", type),
+                  )
+              : method && type
+                ? ctx.db
+                    .query("transactions")
+                    .withIndex("by_method_and_type", (q) =>
+                      q.eq("method", method).eq("type", type),
+                    )
+                : status
+                  ? ctx.db
+                      .query("transactions")
+                      .withIndex("by_status", (q) => q.eq("status", status))
+                  : method
+                    ? ctx.db
+                        .query("transactions")
+                        .withIndex("by_method", (q) => q.eq("method", method))
+                    : type
+                      ? ctx.db
+                          .query("transactions")
+                          .withIndex("by_type", (q) => q.eq("type", type))
+                      : ctx.db.query("transactions");
+      return queryBuilder.order("desc");
+    };
+    const search = args.search?.toLowerCase();
+
+    if (search) {
+      const transactions = await createOrderedQuery().collect();
+      const subscriberIds = [
+        ...new Set(
+          transactions.flatMap((transaction) =>
+            transaction.subscriberId ? [transaction.subscriberId] : [],
+          ),
+        ),
+      ];
+      const subscribers = await Promise.all(subscriberIds.map((id) => ctx.db.get(id)));
+      const subscribersById = new Map(
+        subscribers
+          .filter((subscriber) => subscriber !== null)
+          .map((subscriber) => [subscriber._id, subscriber]),
+      );
+      const matchingTransactions = transactions
+        .map((transaction) => {
+          const subscriber = transaction.subscriberId
+            ? subscribersById.get(transaction.subscriberId)
+            : null;
+          return {
+            ...transaction,
+            subscriberName: subscriber?.name ?? "System / Manual",
+            subscriberPhone: subscriber?.phone ?? "",
+          };
+        })
+        .filter(
+          (transaction) =>
+            transaction.subscriberName.toLowerCase().includes(search) ||
+            (transaction.reference?.toLowerCase().includes(search) ?? false) ||
+            (transaction.notes?.toLowerCase().includes(search) ?? false),
+        );
+      const cursor = args.paginationOpts.cursor;
+      const start = cursor === null ? 0 : Number(cursor);
+      if (!Number.isSafeInteger(start) || start < 0) {
+        throw new ConvexError({ code: "BAD_REQUEST", message: "Invalid search pagination cursor" });
+      }
+      const end = Math.min(start + args.paginationOpts.numItems, matchingTransactions.length);
+      const isDone = end >= matchingTransactions.length;
+      return {
+        page: matchingTransactions.slice(start, end),
+        isDone,
+        continueCursor: isDone ? "" : String(end),
+      };
     }
 
-    // Enrich with subscriber name
+    const page = await createOrderedQuery().paginate(args.paginationOpts);
     const enriched = await Promise.all(
-      page.page.map(async (tx) => {
-        const subscriber = tx.subscriberId ? await ctx.db.get(tx.subscriberId) : null;
+      page.page.map(async (transaction) => {
+        const subscriber = transaction.subscriberId
+          ? await ctx.db.get(transaction.subscriberId)
+          : null;
         return {
-          ...tx,
+          ...transaction,
           subscriberName: subscriber?.name ?? "System / Manual",
           subscriberPhone: subscriber?.phone ?? "",
         };
       }),
     );
-
-    // In-memory filters
-    const filtered = enriched.filter((tx) => {
-      if (args.method && args.method !== "all" && tx.method !== args.method) return false;
-      if (args.type && args.type !== "all" && tx.type !== args.type) return false;
-      if (args.search) {
-        const q = args.search.toLowerCase();
-        return (
-          tx.subscriberName.toLowerCase().includes(q) ||
-          (tx.reference?.toLowerCase().includes(q) ?? false) ||
-          (tx.notes?.toLowerCase().includes(q) ?? false)
-        );
-      }
-      return true;
-    });
-
-    return { ...page, page: filtered };
+    return { ...page, page: enriched };
   },
 });
 
