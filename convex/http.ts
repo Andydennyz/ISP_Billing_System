@@ -30,6 +30,74 @@ function jsonResponse(body: unknown, status = 200) {
   });
 }
 
+function parseMpesaCallback(payload: unknown) {
+  if (typeof payload !== "object" || payload === null || Array.isArray(payload)) return null;
+  const body = (payload as Record<string, unknown>).Body;
+  if (typeof body !== "object" || body === null || Array.isArray(body)) return null;
+  const callback = (body as Record<string, unknown>).stkCallback;
+  if (typeof callback !== "object" || callback === null || Array.isArray(callback)) return null;
+  const callbackRecord = callback as Record<string, unknown>;
+  const checkoutRequestId = callbackRecord.CheckoutRequestID;
+  const resultCode = callbackRecord.ResultCode;
+  const normalizedResultCode = String(resultCode ?? "");
+  if (
+    typeof checkoutRequestId !== "string" ||
+    !checkoutRequestId ||
+    checkoutRequestId.length > 128 ||
+    (typeof resultCode !== "number" && typeof resultCode !== "string") ||
+    !/^\d+$/.test(normalizedResultCode)
+  ) {
+    return null;
+  }
+
+  const callbackMetadata = callbackRecord.CallbackMetadata;
+  const items =
+    typeof callbackMetadata === "object" &&
+    callbackMetadata !== null &&
+    !Array.isArray(callbackMetadata) &&
+    Array.isArray((callbackMetadata as Record<string, unknown>).Item)
+      ? ((callbackMetadata as Record<string, unknown>).Item as unknown[])
+      : [];
+  const metadata: { name: string; value?: string | number }[] = [];
+  for (const item of items) {
+    if (typeof item !== "object" || item === null || Array.isArray(item)) continue;
+    const itemRecord = item as Record<string, unknown>;
+    if (typeof itemRecord.Name !== "string") continue;
+    const value = itemRecord.Value;
+    if (value === undefined || value === null) {
+      metadata.push({ name: itemRecord.Name });
+    } else if (typeof value === "string" || typeof value === "number") {
+      metadata.push({ name: itemRecord.Name, value });
+    } else {
+      return null;
+    }
+  }
+  return { checkoutRequestId, metadata };
+}
+
+http.route({
+  path: "/api/payments/mpesa/callback",
+  method: "POST",
+  handler: httpAction(async (ctx, req) => {
+    const contentLength = Number(req.headers.get("content-length") ?? 0);
+    if (Number.isFinite(contentLength) && contentLength > 65_536) {
+      return jsonResponse({ error: "Request is too large" }, 413);
+    }
+
+    let payload: unknown;
+    try {
+      payload = await req.json();
+    } catch {
+      return jsonResponse({ error: "Invalid JSON" }, 400);
+    }
+    const callback = parseMpesaCallback(payload);
+    if (!callback) return jsonResponse({ error: "Invalid M-Pesa callback" }, 400);
+
+    await ctx.runAction(internal.payments.processDarajaCallback, callback);
+    return jsonResponse({ ResultCode: 0, ResultDesc: "Accepted" });
+  }),
+});
+
 // ─── POST /api/radius/authorize ───────────────────────────────────────────────
 // Called by rlm_rest for authorization. Returns RADIUS attributes for the user.
 http.route({

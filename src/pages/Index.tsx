@@ -94,6 +94,9 @@ export default function Index() {
           </div>
         </div>
         <div className="flex items-center gap-3">
+          <Button variant="ghost" asChild size="sm">
+            <Link to="/portal">Client Portal</Link>
+          </Button>
           <AuthLoading>
             <div className="h-8 w-20 rounded-lg bg-card animate-pulse" />
           </AuthLoading>

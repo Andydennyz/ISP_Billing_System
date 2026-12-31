@@ -2,6 +2,7 @@ import { query, mutation } from "./_generated/server";
 import { ConvexError, v } from "convex/values";
 import { paginationOptsValidator } from "convex/server";
 import { requireRole } from "./authorization";
+import { hasActiveMpesaPayment } from "./payment_utils";
 
 // ─── Paginated list with filters ─────────────────────────────────────────────
 export const list = query({
@@ -251,6 +252,18 @@ export const create = mutation({
   handler: async (ctx, args) => {
     const { identity } = await requireRole(ctx, ["finance"]);
 
+    if (
+      args.invoiceId &&
+      args.type === "payment" &&
+      args.status === "completed" &&
+      (await hasActiveMpesaPayment(ctx, args.invoiceId))
+    ) {
+      throw new ConvexError({
+        code: "CONFLICT",
+        message: "An M-Pesa payment is already processing for this invoice",
+      });
+    }
+
     const id = await ctx.db.insert("transactions", {
       ...args,
       createdAt: new Date().toISOString(),
@@ -295,6 +308,18 @@ export const updateStatus = mutation({
   },
   handler: async (ctx, args) => {
     const { identity } = await requireRole(ctx, ["finance"]);
+    const transaction = await ctx.db.get("transactions", args.id);
+    if (
+      transaction?.invoiceId &&
+      transaction.type === "payment" &&
+      args.status === "completed" &&
+      (await hasActiveMpesaPayment(ctx, transaction.invoiceId))
+    ) {
+      throw new ConvexError({
+        code: "CONFLICT",
+        message: "An M-Pesa payment is already processing for this invoice",
+      });
+    }
     await ctx.db.patch(args.id, { status: args.status });
 
     await ctx.db.insert("audit_logs", {

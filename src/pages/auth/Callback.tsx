@@ -16,7 +16,13 @@ export default function AuthCallback() {
   }, [updateCurrentUser]);
 
   const navigateHome = useCallback(
-    () => navigate("/", { replace: true }),
+    () => {
+      const returnTo = window.sessionStorage.getItem("auth_return_to");
+      window.sessionStorage.removeItem("auth_return_to");
+      const destination =
+        returnTo?.startsWith("/") && !returnTo.startsWith("//") ? returnTo : "/";
+      navigate(destination, { replace: true });
+    },
     [navigate],
   );
 

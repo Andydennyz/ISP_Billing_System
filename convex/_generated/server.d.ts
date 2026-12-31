@@ -30,6 +30,13 @@ import type { DataModel } from "./dataModel.js";
 type Env = {
   readonly CONVEX_CLOUD_URL: string;
   readonly CONVEX_SITE_URL: string;
+  readonly MPESA_CONSUMER_KEY: string | undefined;
+  readonly MPESA_CONSUMER_SECRET: string | undefined;
+  readonly MPESA_ENV: "sandbox" | "production" | undefined;
+  readonly MPESA_PASSKEY: string | undefined;
+  readonly MPESA_SHORTCODE: string | undefined;
+  readonly MPESA_TRANSACTION_TYPE:
+    "CustomerPayBillOnline" | "CustomerBuyGoodsOnline" | undefined;
   readonly PPPOE_CREDENTIAL_KEY: string;
 };
 

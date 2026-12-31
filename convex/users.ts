@@ -94,7 +94,105 @@ export const listUsers = query({
   handler: async (ctx) => {
     await requireAdmin(ctx);
     const users = await ctx.db.query("users").collect();
-    return users.map(({ _id, name, email, role }) => ({ _id, name, email, role }));
+    return await Promise.all(
+      users.map(async ({ _id, name, email, role, subscriberId }) => {
+        const subscriber = subscriberId ? await ctx.db.get("subscribers", subscriberId) : null;
+        return {
+          _id,
+          name,
+          email,
+          role,
+          subscriberId,
+          linkedSubscriber: subscriber
+            ? { _id: subscriber._id, name: subscriber.name, phone: subscriber.phone }
+            : null,
+        };
+      }),
+    );
+  },
+});
+
+export const searchSubscribersForPortalLink = query({
+  args: {
+    userId: v.id("users"),
+    search: v.string(),
+  },
+  handler: async (ctx, args) => {
+    await requireAdmin(ctx);
+    const search = args.search.trim();
+    if (search.length < 2) return [];
+
+    const [byName, byPhone] = await Promise.all([
+      ctx.db
+        .query("subscribers")
+        .withSearchIndex("search_name", (q) => q.search("name", search))
+        .take(30),
+      ctx.db
+        .query("subscribers")
+        .withIndex("by_phone", (q) => q.eq("phone", search))
+        .take(30),
+    ]);
+    const candidates = new Map(
+      [...byName, ...byPhone].map((subscriber) => [subscriber._id, subscriber]),
+    );
+
+    const linkable = await Promise.all(
+      [...candidates.values()].map(async (subscriber) => {
+        const existingLink = await ctx.db
+          .query("users")
+          .withIndex("by_subscriber", (q) => q.eq("subscriberId", subscriber._id))
+          .unique();
+        if (existingLink && existingLink._id !== args.userId) return null;
+        return {
+          _id: subscriber._id,
+          name: subscriber.name,
+          phone: subscriber.phone,
+          email: subscriber.email,
+        };
+      }),
+    );
+    return linkable.filter((subscriber) => subscriber !== null);
+  },
+});
+
+export const setSubscriberPortalLink = mutation({
+  args: {
+    userId: v.id("users"),
+    subscriberId: v.optional(v.id("subscribers")),
+  },
+  handler: async (ctx, args) => {
+    const { identity } = await requireAdmin(ctx);
+    const user = await ctx.db.get("users", args.userId);
+    if (!user) throw new ConvexError({ code: "NOT_FOUND", message: "User not found" });
+
+    if (args.subscriberId) {
+      const subscriber = await ctx.db.get("subscribers", args.subscriberId);
+      if (!subscriber) {
+        throw new ConvexError({ code: "NOT_FOUND", message: "Subscriber not found" });
+      }
+      const linkedUser = await ctx.db
+        .query("users")
+        .withIndex("by_subscriber", (q) => q.eq("subscriberId", args.subscriberId))
+        .unique();
+      if (linkedUser && linkedUser._id !== user._id) {
+        throw new ConvexError({
+          code: "CONFLICT",
+          message: "That subscriber is already linked to another sign-in account",
+        });
+      }
+    }
+
+    await ctx.db.patch("users", user._id, { subscriberId: args.subscriberId });
+    await ctx.db.insert("audit_logs", {
+      userId: identity.tokenIdentifier,
+      action: args.subscriberId ? "link_subscriber_portal" : "unlink_subscriber_portal",
+      resource: "user",
+      resourceId: user._id,
+      details: args.subscriberId
+        ? `Linked subscriber ${args.subscriberId} to portal account`
+        : "Unlinked subscriber portal account",
+      createdAt: new Date().toISOString(),
+    });
   },
 });
 

@@ -6,6 +6,7 @@ export default defineSchema({
     tokenIdentifier: v.string(),
     name: v.optional(v.string()),
     email: v.optional(v.string()),
+    subscriberId: v.optional(v.id("subscribers")),
     role: v.optional(
       v.union(
         v.literal("admin"),
@@ -17,7 +18,9 @@ export default defineSchema({
     ),
     avatar: v.optional(v.string()),
     companyName: v.optional(v.string()),
-  }).index("by_token", ["tokenIdentifier"]),
+  })
+    .index("by_token", ["tokenIdentifier"])
+    .index("by_subscriber", ["subscriberId"]),
 
   subscribers: defineTable({
     name: v.string(),
@@ -53,7 +56,9 @@ export default defineSchema({
     .index("by_is_online", ["isOnline"])
     .index("by_status_and_connection_type", ["status", "connectionType"])
     .index("by_package", ["packageId"])
-    .index("by_pppoe_username", ["pppoeUsername"]),
+    .index("by_pppoe_username", ["pppoeUsername"])
+    .index("by_phone", ["phone"])
+    .searchIndex("search_name", { searchField: "name" }),
 
   packages: defineTable({
     name: v.string(),
@@ -146,7 +151,38 @@ export default defineSchema({
     createdAt: v.string(),
   })
     .index("by_status", ["status"])
-    .index("by_priority", ["priority"]),
+    .index("by_priority", ["priority"])
+    .index("by_subscriber", ["subscriberId"]),
+
+  mpesa_payment_requests: defineTable({
+    subscriberId: v.id("subscribers"),
+    invoiceId: v.id("invoices"),
+    initiatedByUserId: v.id("users"),
+    invoiceNumber: v.string(),
+    amount: v.number(),
+    phone: v.string(),
+    shortcode: v.string(),
+    environment: v.union(v.literal("sandbox"), v.literal("production")),
+    status: v.union(
+      v.literal("initiated"),
+      v.literal("pending"),
+      v.literal("completed"),
+      v.literal("failed"),
+    ),
+    merchantRequestId: v.optional(v.string()),
+    checkoutRequestId: v.optional(v.string()),
+    resultCode: v.optional(v.string()),
+    resultDesc: v.optional(v.string()),
+    receiptNumber: v.optional(v.string()),
+    createdAt: v.string(),
+    updatedAt: v.string(),
+    completedAt: v.optional(v.string()),
+  })
+    .index("by_invoice", ["invoiceId"])
+    .index("by_invoice_and_status", ["invoiceId", "status"])
+    .index("by_subscriber", ["subscriberId"])
+    .index("by_subscriber_and_status", ["subscriberId", "status"])
+    .index("by_checkout_request", ["checkoutRequestId"]),
 
   sms_logs: defineTable({
     recipient: v.string(),

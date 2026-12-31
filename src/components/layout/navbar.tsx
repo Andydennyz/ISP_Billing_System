@@ -6,6 +6,7 @@ import { useAuth } from "@/hooks/use-auth.ts";
 import { useTheme } from "next-themes";
 import { cn } from "@/lib/utils.ts";
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import NotificationsBell from "./notifications-bell.tsx";
 
 type NavbarProps = {
@@ -69,10 +70,10 @@ export default function Navbar({ onMenuToggle, title = "Dashboard" }: NavbarProp
         className="hidden md:flex items-center gap-1.5 text-xs text-muted-foreground hover:text-primary transition-colors"
         asChild
       >
-        <a href="#" target="_blank" rel="noopener noreferrer">
+        <Link to="/portal">
           <ExternalLink size={13} />
           Client Portal
-        </a>
+        </Link>
       </Button>
 
       {/* SMS Balance */}

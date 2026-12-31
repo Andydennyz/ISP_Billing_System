@@ -23,6 +23,7 @@ import ReportsPage from "./pages/reports/page.tsx";
 import RoutersPage from "./pages/routers/page.tsx";
 import SessionsPage from "./pages/sessions/page.tsx";
 import RadiusLogsPage from "./pages/radius-logs/page.tsx";
+import ClientPortalPage from "./pages/portal/page.tsx";
 
 export default function App() {
   return (
@@ -34,6 +35,9 @@ export default function App() {
 
           {/* Landing page — outside layout */}
           <Route path="/" element={<Index />} />
+
+          {/* Subscriber-facing portal — uses its own layout and permissions */}
+          <Route path="/portal" element={<ClientPortalPage />} />
 
           {/* App layout — all dashboard routes */}
           <Route element={<AppLayout />}>

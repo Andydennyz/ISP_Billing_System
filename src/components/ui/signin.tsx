@@ -34,6 +34,10 @@ export interface SignInButtonProps
    */
   loadingText?: string;
   /**
+   * Local route to open after a successful sign-in
+   */
+  returnTo?: string;
+  /**
    * Whether to use the asChild pattern
    * @default false
    */
@@ -57,6 +61,7 @@ export const SignInButton = forwardRef<HTMLButtonElement, SignInButtonProps>(
       variant,
       size,
       asChild = false,
+      returnTo,
       ...props
     },
     ref,
@@ -82,14 +87,16 @@ export const SignInButton = forwardRef<HTMLButtonElement, SignInButtonProps>(
           if (isAuthenticated) {
             await removeUser();
           } else {
+            if (returnTo) window.sessionStorage.setItem("auth_return_to", returnTo);
             await signinRedirect();
           }
         } catch (err) {
+          if (returnTo) window.sessionStorage.removeItem("auth_return_to");
           console.error("Authentication error:", err);
           // Don't prevent the default here as the auth library handles errors
         }
       },
-      [isAuthenticated, removeUser, signinRedirect, onClick],
+      [isAuthenticated, removeUser, signinRedirect, onClick, returnTo],
     );
 
     const isDisabled = disabled || isLoading;

@@ -1,8 +1,9 @@
 import { query, mutation } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { paginationOptsValidator } from "convex/server";
 import type { Id } from "./_generated/dataModel.d.ts";
 import { requireRole } from "./authorization";
+import { hasActiveMpesaPayment } from "./payment_utils";
 
 // ─── Invoice list with filters ────────────────────────────────────────────────
 export const listInvoices = query({
@@ -216,6 +217,19 @@ export const updateInvoice = mutation({
     const { identity } = await requireRole(ctx, ["finance"]);
 
     const { id, ...fields } = args;
+    const existing = await ctx.db.get("invoices", id);
+    if (
+      existing &&
+      (await hasActiveMpesaPayment(ctx, id)) &&
+      ((fields.amount !== undefined && fields.amount !== existing.amount) ||
+        fields.status === "paid" ||
+        fields.status === "cancelled")
+    ) {
+      throw new ConvexError({
+        code: "CONFLICT",
+        message: "Cannot change an invoice amount or close it while an M-Pesa payment is processing",
+      });
+    }
     const updates: Record<string, unknown> = Object.fromEntries(
       Object.entries(fields).filter(([, v]) => v !== undefined),
     );
@@ -246,6 +260,12 @@ export const markAsPaid = mutation({
 
     const now = new Date().toISOString();
     for (const id of args.ids) {
+      if (await hasActiveMpesaPayment(ctx, id)) {
+        throw new ConvexError({
+          code: "CONFLICT",
+          message: "Cannot mark an invoice paid while an M-Pesa payment is processing",
+        });
+      }
       await ctx.db.patch(id, { status: "paid", paidDate: now });
     }
 
@@ -265,6 +285,12 @@ export const deleteInvoice = mutation({
   handler: async (ctx, args) => {
     const { identity } = await requireRole(ctx, ["finance"]);
     const inv = await ctx.db.get(args.id);
+    if (await hasActiveMpesaPayment(ctx, args.id)) {
+      throw new ConvexError({
+        code: "CONFLICT",
+        message: "Cannot delete an invoice while an M-Pesa payment is being processed",
+      });
+    }
     await ctx.db.delete(args.id);
 
     await ctx.db.insert("audit_logs", {

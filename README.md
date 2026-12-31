@@ -99,3 +99,50 @@ To bootstrap the first administrator:
    the promotion. Administrators can assign roles in Settings > User Access.
 
 Do not set this value as a `VITE_` frontend variable.
+
+## Subscriber client portal
+
+Subscribers sign in to `/portal` with the existing OIDC provider. The provider
+must allow the intended customer accounts to sign in (and self-register if
+customers will create their own accounts). Signing in alone does not reveal a
+subscriber record: an administrator must explicitly link the sign-in account
+to the subscriber under **Settings > User Access**. Search by subscriber name
+or exact saved phone number. A subscriber can only be linked to one sign-in
+account, and the portal never matches records automatically by email or phone.
+
+The portal shows the linked account's plan, status, invoices, payment history,
+support tickets, contact details, and latest connection sessions. It does not
+return PPPoE usernames or passwords. Customer-created tickets are associated
+with the linked subscriber on the server; clients cannot select another
+subscriber ID.
+
+### M-Pesa Daraja STK Push
+
+Online payment is optional. Until configured, the portal continues to work and
+explains that M-Pesa payments are unavailable. Configure these backend-only
+Convex environment variables in the Convex dashboard or with
+`npx convex env set NAME value`:
+
+| Variable | Purpose |
+| --- | --- |
+| `MPESA_CONSUMER_KEY` | Daraja app consumer key |
+| `MPESA_CONSUMER_SECRET` | Daraja app consumer secret |
+| `MPESA_SHORTCODE` | Paybill shortcode or Buy Goods till |
+| `MPESA_PASSKEY` | Daraja STK passkey |
+| `MPESA_ENV` | `sandbox` (default) or `production` |
+| `MPESA_TRANSACTION_TYPE` | `CustomerPayBillOnline` (default) or `CustomerBuyGoodsOnline` |
+
+Never put Daraja credentials in frontend `VITE_` variables or source control.
+The callback URL is generated from Convex's `CONVEX_SITE_URL` system variable
+as `https://<deployment>.convex.site/api/payments/mpesa/callback`; it must be
+reachable over HTTPS by Safaricom. Use sandbox credentials and test accounts
+first, then set production credentials and `MPESA_ENV=production` when ready.
+
+The STK prompt is sent to the phone number saved on the subscriber record. The
+customer cannot choose a payment amount. Only pending or overdue whole-KSh
+invoices can be paid. The callback is not trusted to mark an invoice paid:
+the backend checks the checkout status directly with Daraja and records a
+completed transaction idempotently. Pending payments can be checked again from
+the portal. If the STK request outcome is uncertain and no checkout tracking ID
+was saved, the portal advises contacting billing support before retrying to
+avoid duplicate charges.
