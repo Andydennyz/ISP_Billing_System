@@ -1,4 +1,4 @@
-import { NavLink, useLocation } from "react-router-dom";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { cn } from "@/lib/utils.ts";
 import {
   LayoutDashboard,
@@ -21,8 +21,23 @@ import {
   Router as RouterIcon,
   Activity,
   ShieldCheck,
+  ChevronDown,
+  CreditCard as CreditCardIcon,
+  Lightbulb as LightbulbIcon,
+  LogOut,
+  UserRound,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth.ts";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar.tsx";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu.tsx";
+import { toast } from "sonner";
 
 type NavItem = {
   icon: React.ComponentType<{ className?: string; size?: number }>;
@@ -57,7 +72,28 @@ type SidebarProps = {
 
 export default function Sidebar({ open, onClose }: SidebarProps) {
   const location = useLocation();
-  const { user } = useAuth();
+  const navigate = useNavigate();
+  const { user, removeUser } = useAuth();
+  const displayName = user?.profile?.name ?? user?.profile?.email ?? "Operator";
+  const profileImage = user?.profile?.picture;
+  const avatarUrl = typeof profileImage === "string" ? profileImage : undefined;
+  const initial = displayName.trim().charAt(0).toUpperCase() || "U";
+
+  const navigateFromAccountMenu = (path: string) => {
+    navigate(path);
+    onClose();
+  };
+
+  const handleSignOut = async () => {
+    try {
+      await removeUser();
+      onClose();
+    } catch (error) {
+      toast.error("Could not sign out", {
+        description: error instanceof Error ? error.message : undefined,
+      });
+    }
+  };
 
   return (
     <>
@@ -151,26 +187,72 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
 
         {/* User profile */}
         <div className="border-t border-sidebar-border p-3">
-          <div className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-white/5 transition-colors cursor-pointer group">
-            <div className="relative h-8 w-8 rounded-full bg-gradient-to-br from-primary/40 to-accent/40 border border-primary/30 flex items-center justify-center shrink-0">
-              <span className="text-xs font-bold text-foreground">
-                {user?.profile?.name?.charAt(0)?.toUpperCase() ?? "U"}
-              </span>
-              <div className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-green-400 border-2 border-sidebar" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium text-foreground truncate">
-                {user?.profile?.name ?? "Operator"}
-              </p>
-              <p className="text-[10px] text-primary font-medium tracking-wider uppercase">
-                Operator Portal
-              </p>
-            </div>
-            <ChevronRight
-              size={14}
-              className="text-muted-foreground group-hover:text-foreground transition-colors shrink-0"
-            />
-          </div>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                aria-label={`Open account menu for ${displayName}`}
+                className="group flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                <div className="relative shrink-0">
+                  <Avatar className="size-8 border border-primary/30 bg-gradient-to-br from-primary/40 to-accent/40">
+                    {avatarUrl && (
+                      <AvatarImage src={avatarUrl} alt={`${displayName}'s profile picture`} />
+                    )}
+                    <AvatarFallback className="bg-transparent text-xs font-bold text-foreground">
+                      {initial}
+                    </AvatarFallback>
+                  </Avatar>
+                  <span className="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full border-2 border-sidebar bg-green-400" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium text-foreground">{displayName}</p>
+                  <p className="text-[10px] font-medium tracking-wider text-primary uppercase">
+                    Operator Portal
+                  </p>
+                </div>
+                <ChevronDown
+                  size={14}
+                  aria-hidden="true"
+                  className="shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-180 group-hover:text-foreground"
+                />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              side="top"
+              align="start"
+              sideOffset={8}
+              className="w-[232px] border-sidebar-border bg-card"
+            >
+              <DropdownMenuLabel className="font-normal">
+                <p className="truncate text-sm font-medium text-foreground">{displayName}</p>
+                {user?.profile?.email && (
+                  <p className="truncate text-xs text-muted-foreground">{user.profile.email}</p>
+                )}
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => navigateFromAccountMenu("/settings")}>
+                <UserRound />
+                Profile & Settings
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => navigateFromAccountMenu("/billing")}>
+                <CreditCardIcon />
+                My Billing
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => navigateFromAccountMenu("/feature-requests")}>
+                <LightbulbIcon />
+                Feature Requests
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                variant="destructive"
+                onSelect={() => void handleSignOut()}
+              >
+                <LogOut />
+                Sign out
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </aside>
     </>
