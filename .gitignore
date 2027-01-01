@@ -29,4 +29,7 @@ tsconfig.tsbuildinfo
 # Environment variables
 .env*
 
+# Private local documentation
+/MYREADME.md
+
 *.yaml

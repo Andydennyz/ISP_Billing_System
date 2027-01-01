@@ -1,170 +1,217 @@
-# ISP_Billing_System
+<div align="center">
 
-## Run the production app with Docker
+# 🌐 ISP BILLING SYSTEM
 
-The Docker image builds the Vite frontend and serves it with Nginx. The Convex
-backend remains a separate service; deploy it to Convex and point the frontend
-at its production URL.
+### Next-Generation Internet Service Provider Management Platform
 
-Add these frontend build variables to your ignored `.env` file:
+**Manage subscribers. Control your network. Automate your operations.**
 
-```dotenv
-VITE_CONVEX_URL=https://your-deployment.convex.cloud
-VITE_HERCULES_OIDC_AUTHORITY=https://your-identity-provider
-VITE_HERCULES_OIDC_CLIENT_ID=your-client-id
-```
+A modern ISP management experience built around intelligent billing, subscriber administration, network infrastructure management, and a futuristic interactive interface.
 
-The OIDC authority and client ID are public frontend configuration; do not put
-secrets in `VITE_` variables. Keep backend-only credentials in Convex.
-The backend also requires `PPPOE_CREDENTIAL_KEY` in Convex environment settings;
-see [PPPoE credential protection](#pppoe-credential-protection).
+<br>
 
-Build and start the container:
+![Project Status](https://img.shields.io/badge/Status-Active_Development-00D4FF?style=for-the-badge)
+![UI](https://img.shields.io/badge/Interface-3D_Experience-8A2BE2?style=for-the-badge)
+![Platform](https://img.shields.io/badge/Platform-Web_Application-00C896?style=for-the-badge)
+![Focus](https://img.shields.io/badge/Focus-ISP_Automation-FFB800?style=for-the-badge)
 
-```sh
-docker compose up --build -d
-```
+</div>
 
-Open `http://localhost:8088`. To use another host port, set `WEB_PORT` in
-`.env`. After changing any frontend variables, rebuild the image:
+---
 
-```sh
-docker compose up --build -d
-```
+## 🚀 Overview
 
-Register `https://<your-domain>/auth/callback` as an allowed redirect URI with
-your OIDC provider. The app defaults to that path on the current domain.
+The **ISP Billing System** is a centralized platform designed to simplify the management and operation of Internet Service Providers.
 
-To stop the app:
+It brings essential ISP operations into one environment, combining subscriber management, billing operations, network administration, authentication infrastructure, and operational monitoring.
 
-```sh
-docker compose down
-```
+The project aims to deliver more than a conventional administrative dashboard. It introduces a modern, immersive interface designed around futuristic aesthetics, interactive visual elements, responsive layouts, and intuitive navigation.
 
-## REST API and remote servers
+The objective is simple:
 
-Convex HTTP actions are served from the deployment's `.convex.site` URL. The
-versioned health endpoint is:
+**Transform complex ISP operations into a streamlined, intelligent, and visually engaging management experience.**
 
-```text
-GET https://<deployment>.convex.site/api/v1/health
-```
+---
 
-It returns a small JSON liveness response. Existing server, router, RADIUS, and
-payment callback routes are also available under `/api`; use their bearer-token
-authentication requirements as documented with each integration.
+## ✨ Core Capabilities
 
-Backend functions can call `internal.servers.requestRemoteApi` to make a
-server-to-server REST request. It targets the HTTPS hostname configured for a
-registered network server, authenticates with that server's registration token,
-and only permits `/api/v1/...` paths. Redirects are not followed; requests time
-out after 10 seconds and are limited to 64 KiB, with responses limited to 1 MiB.
-The remote host must serve its API over HTTPS on port 443 (for example, through
-a TLS reverse proxy). This is an internal function, not a public proxy: any
-future public endpoint that uses it must authenticate and authorize its caller.
+### 👥 Subscriber Management
+- Centralized subscriber administration.
+- Customer account management.
+- Internet package and subscription management.
+- Subscriber status monitoring.
+- Account and service administration.
 
-## Backend roles and initial administrator
+### 💳 Billing & Financial Management
+- Billing and invoice management.
+- Payment tracking.
+- Subscription management.
+- Financial activity monitoring.
+- Revenue and operational insights.
 
-Convex checks roles on the server for protected data queries and mutations.
-the roles are `admin`, `operator`, `finance`, and `support`. Administrators can
-manage every domain; operators manage network infrastructure and packages;
-finance users manage financial records and subscriber billing fields; support
-users manage tickets and subscriber support workflows, but cannot change
-subscriber billing fields or set opening balances. New subscribers start with
-zero balance. Legacy `staff` or unassigned accounts have no domain-management
-permissions until an administrator assigns a role.
+### 🌐 Network Management
+- MikroTik RouterOS integration.
+- Network device administration.
+- Subscriber connectivity management.
+- PPPoE infrastructure support.
+- Network operational visibility.
 
-### PPPoE credential protection
+### 🔐 Authentication Infrastructure
+- FreeRADIUS integration.
+- Subscriber authentication and authorization.
+- Centralized authentication infrastructure.
+- Network access management.
 
-The RADIUS authorize endpoint must provide FreeRADIUS a `Cleartext-Password`,
-and the authenticate endpoint compares the submitted PAP password. The current
-RADIUS design therefore needs plaintext briefly inside the network
-authentication path; it must not be returned to dashboard queries or included
-in logs. Passwords are stored encrypted with AES-GCM using a random nonce and a
-server-only key. This protects database exports, but not a compromised Convex
-function runtime.
+### 📊 Operational Dashboard
+- Centralized system overview.
+- Important operational metrics.
+- Subscriber statistics.
+- Financial summaries.
+- Network activity visualization.
 
-Before using real subscriber credentials:
+---
 
-1. Generate a high-entropy key (at least 32 characters) and set it as the
-   Convex deployment environment variable `PPPOE_CREDENTIAL_KEY` using the
-   Convex dashboard or `npx convex env set PPPOE_CREDENTIAL_KEY`. Do not put it
-   in a `VITE_` variable or commit it. Keep a    secure backup: encrypted values cannot be decrypted if the key is lost.
-   Changing the key requires a separately planned decrypt/re-encrypt migration;
-   do not rotate it directly.
-2. Encrypt existing plaintext subscriber credentials by calling
-   `api.subscribers.encryptLegacyPppoeCredentials` as an administrator with
-   `{ paginationOpts: { numItems: 100, cursor: null } }`. Continue with each
-   returned `continueCursor` until `isDone` is true.
-3. Redact credentials from historical RADIUS logs using
-   `api.radius.redactLegacyCredentialLogs` with the same pagination procedure.
+## 🎨 Interface Experience
 
-Operators set or rotate credentials with
-`api.subscribers.setPppoeCredentials`; plaintext is never returned by that
-mutation. RADIUS lookup is internal-only, matches the configured PPPoE
-username (not phone or email), and requires the request's NAS to belong to the
-server identified by its token. For a design that never
-retrieves plaintext, replace the current RADIUS flow with a verified
-hash-based credential scheme supported by the chosen FreeRADIUS PAP/CHAP
-configuration; do not switch to one-way hashes without protocol-level tests.
+The redesigned interface introduces a futuristic visual language inspired by modern control systems, advanced monitoring platforms, and next-generation SaaS dashboards.
 
-To bootstrap the first administrator:
+### Design Philosophy
 
-1. Sign in once so the app creates your Convex user record.
-2. In the Convex dashboard, copy that user's `tokenIdentifier` from the
-   `users` table.
-3. Set the backend-only Convex environment variable
-   `INITIAL_ADMIN_TOKEN_IDENTIFIER` to that exact value.
-4. Sign out and sign in again. The sign-in sync promotes only that configured
-   identity, and only while no administrator exists.
-5. Remove `INITIAL_ADMIN_TOKEN_IDENTIFIER` from the Convex environment after
-   the promotion. Administrators can assign roles in Settings > User Access.
+- **Dark Glassmorphism:** Translucent surfaces, layered panels, subtle borders, and sophisticated depth.
+- **3D Interactions:** Perspective-based hover effects, floating elements, and interactive visual components.
+- **Dynamic Atmosphere:** Animated gradients, ambient lighting, and subtle background motion.
+- **Intelligent Layouts:** Clean information hierarchy, structured navigation, and contextual dashboards.
+- **Fluid Motion:** Smooth transitions, responsive animations, and carefully controlled micro-interactions.
+- **Responsive Experience:** Consistent usability across desktop, tablet, and mobile devices.
 
-Do not set this value as a `VITE_` frontend variable.
+### Visual Direction
 
-## Subscriber client portal
+The interface embraces:
 
-Subscribers sign in to `/portal` with the existing OIDC provider. The provider
-must allow the intended customer accounts to sign in (and self-register if
-customers will create their own accounts). Signing in alone does not reveal a
-subscriber record: an administrator must explicitly link the sign-in account
-to the subscriber under **Settings > User Access**. Search by subscriber name
-or exact saved phone number. A subscriber can only be linked to one sign-in
-account, and the portal never matches records automatically by email or phone.
+- Deep midnight backgrounds.
+- Electric blue and violet accents.
+- Subtle cyan highlights.
+- Frosted-glass surfaces.
+- Layered shadows and ambient illumination.
+- Animated data visualizations.
+- Interactive cards and dashboard components.
 
-The portal shows the linked account's plan, status, invoices, payment history,
-support tickets, contact details, and latest connection sessions. It does not
-return PPPoE usernames or passwords. Customer-created tickets are associated
-with the linked subscriber on the server; clients cannot select another
-subscriber ID.
+The result is a premium, futuristic ISP management environment without compromising usability.
 
-### M-Pesa Daraja STK Push
+---
 
-Online payment is optional. Until configured, the portal continues to work and
-explains that M-Pesa payments are unavailable. Configure these backend-only
-Convex environment variables in the Convex dashboard or with
-`npx convex env set NAME value`:
+## 🧠 Project Architecture
 
-| Variable | Purpose |
-| --- | --- |
-| `MPESA_CONSUMER_KEY` | Daraja app consumer key |
-| `MPESA_CONSUMER_SECRET` | Daraja app consumer secret |
-| `MPESA_SHORTCODE` | Paybill shortcode or Buy Goods till |
-| `MPESA_PASSKEY` | Daraja STK passkey |
-| `MPESA_ENV` | `sandbox` (default) or `production` |
-| `MPESA_TRANSACTION_TYPE` | `CustomerPayBillOnline` (default) or `CustomerBuyGoodsOnline` |
+The application follows an existing backend/frontend architecture.
 
-Never put Daraja credentials in frontend `VITE_` variables or source control.
-The callback URL is generated from Convex's `CONVEX_SITE_URL` system variable
-as `https://<deployment>.convex.site/api/payments/mpesa/callback`; it must be
-reachable over HTTPS by Safaricom. Use sandbox credentials and test accounts
-first, then set production credentials and `MPESA_ENV=production` when ready.
+The current redesign focuses on the presentation layer while retaining the established application infrastructure.
 
-The STK prompt is sent to the phone number saved on the subscriber record. The
-customer cannot choose a payment amount. Only pending or overdue whole-KSh
-invoices can be paid. The callback is not trusted to mark an invoice paid:
-the backend checks the checkout status directly with Daraja and records a
-completed transaction idempotently. Pending payments can be checked again from
-the portal. If the STK request outcome is uncertain and no checkout tracking ID
-was saved, the portal advises contacting billing support before retrying to
-avoid duplicate charges.
+### Development Principle
+
+**Preserve the engine. Transform the experience.**
+
+The redesign must preserve:
+
+- Existing backend functionality.
+- Database architecture and relationships.
+- API endpoints and request structures.
+- Authentication and authorization.
+- Session management.
+- Existing business logic.
+- Network integrations.
+- Existing application workflows.
+
+Visual improvements must not introduce unnecessary changes to the underlying system.
+
+---
+
+## 🛠️ Technology
+
+The project uses its existing application stack and dependencies.
+
+The redesign should prioritize compatibility with the current technologies rather than introducing unnecessary frameworks or replacing working infrastructure.
+
+The exact frontend technologies, libraries, and dependencies should remain consistent with the existing project architecture unless a change is explicitly justified.
+
+---
+
+## 📂 Development Structure
+
+The project is maintained using Git branches and Git worktrees to support independent development environments.
+
+| Environment | Branch | Purpose |
+|---|---|---|
+| Original Application | `main` | Preserve the existing interface |
+| 3D Interface Redesign | `feature/3d-ui` | Develop the new visual experience |
+
+This approach allows the existing application and redesigned interface to evolve independently.
+
+---
+
+## ⚡ Development Guidelines
+
+Contributors and coding agents working on this project should follow these principles:
+
+1. Inspect the existing codebase before making modifications.
+2. Understand the existing application architecture.
+3. Preserve all existing backend functionality.
+4. Reuse existing APIs and application services.
+5. Avoid unnecessary database or schema modifications.
+6. Maintain existing authentication and authorization mechanisms.
+7. Build reusable and maintainable frontend components.
+8. Prioritize responsive design and accessibility.
+9. Optimize animations and 3D effects for performance.
+10. Test existing application workflows after every major UI modification.
+
+**Important:** This branch is primarily a frontend redesign. Do not rebuild working backend functionality simply to accommodate a new interface.
+
+---
+
+## 🗺️ Development Roadmap
+
+- [x] Establish an independent UI redesign branch.
+- [x] Create a separate development worktree.
+- [ ] Establish the new visual design system.
+- [ ] Redesign the main dashboard.
+- [ ] Implement the futuristic navigation system.
+- [ ] Introduce interactive 3D components.
+- [ ] Redesign subscriber management interfaces.
+- [ ] Redesign billing and financial interfaces.
+- [ ] Redesign network management interfaces.
+- [ ] Improve responsive layouts.
+- [ ] Optimize animations and rendering performance.
+- [ ] Verify existing backend integrations.
+- [ ] Perform application-wide functionality testing.
+- [ ] Prepare the redesigned interface for integration.
+
+---
+
+## 🔒 Stability & Compatibility
+
+The stability of the existing application takes priority over visual experimentation.
+
+The redesigned interface must remain compatible with the established backend and application infrastructure.
+
+No existing functionality should be removed, bypassed, or silently replaced during the redesign.
+
+---
+
+## 🎯 Project Vision
+
+The long-term vision is to build a sophisticated ISP management environment capable of bringing together subscriber administration, financial operations, authentication infrastructure, and network management under one unified platform.
+
+A system that doesn't just work exceptionally well, but also feels exceptional to use.
+
+**Built for modern ISP operations. Designed for the future.**
+
+---
+
+<div align="center">
+
+### 🌐 ISP BILLING SYSTEM
+
+**Infrastructure. Intelligence. Connectivity.**
+
+*Redefining the ISP management experience.*
+
+</div>
