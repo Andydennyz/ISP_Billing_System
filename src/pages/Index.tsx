@@ -109,7 +109,7 @@ export default function Index() {
           <motion.div
             initial={{ opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
             className="landing-copy"
           >
             <div className="landing-eyebrow">
@@ -159,7 +159,7 @@ export default function Index() {
           <motion.div
             initial={{ opacity: 0, scale: 0.94, y: 18 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 0.38, delay: 0.04, ease: [0.22, 1, 0.36, 1] }}
             className="landing-visual"
           >
             <DashboardPreview />
@@ -169,7 +169,7 @@ export default function Index() {
         <motion.section
           initial={{ opacity: 0, y: 18 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.55, delay: 0.3 }}
+          transition={{ duration: 0.28, delay: 0.08 }}
           className="landing-stats"
           aria-label="Platform highlights"
         >
@@ -194,7 +194,7 @@ export default function Index() {
             viewport={{ once: true, amount: 0.15 }}
             variants={{
               hidden: {},
-              visible: { transition: { staggerChildren: 0.08 } },
+              visible: { transition: { staggerChildren: 0.035 } },
             }}
             className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
           >
@@ -205,7 +205,7 @@ export default function Index() {
                   hidden: { opacity: 0, y: 18 },
                   visible: { opacity: 1, y: 0 },
                 }}
-                transition={{ duration: 0.4 }}
+                transition={{ duration: 0.22 }}
                 className="landing-feature-card"
               >
                 <div className={`mb-5 inline-flex h-11 w-11 items-center justify-center rounded-xl border ${feature.bg}`}>

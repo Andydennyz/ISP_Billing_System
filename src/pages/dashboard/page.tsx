@@ -118,7 +118,7 @@ function DashboardInner() {
       <motion.div
         initial={{ opacity: 0, y: -10 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3 }}
+        transition={{ duration: 0.2 }}
         className="dashboard-hero"
       >
         <div className="dashboard-hero-main">
@@ -195,7 +195,7 @@ function DashboardInner() {
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3, delay: 0.1 }}
+        transition={{ duration: 0.2, delay: 0.04 }}
         className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6"
       >
         {cards.map((card, i) => (
@@ -203,7 +203,7 @@ function DashboardInner() {
             key={card.title}
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.35, delay: i * 0.055 }}
+            transition={{ duration: 0.2, delay: i * 0.025 }}
           >
             <StatsCard {...card} loading={isLoading} />
           </motion.div>
@@ -214,7 +214,7 @@ function DashboardInner() {
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3, delay: 0.2 }}
+        transition={{ duration: 0.2, delay: 0.08 }}
         className="grid grid-cols-1 gap-4 lg:grid-cols-3"
       >
         {/* Revenue Chart */}
@@ -285,7 +285,7 @@ function DashboardInner() {
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3, delay: 0.3 }}
+        transition={{ duration: 0.2, delay: 0.12 }}
         className="grid grid-cols-1 gap-4 lg:grid-cols-3"
       >
         {/* Recent Transactions */}
