@@ -41,6 +41,28 @@ To stop the app:
 docker compose down
 ```
 
+## REST API and remote servers
+
+Convex HTTP actions are served from the deployment's `.convex.site` URL. The
+versioned health endpoint is:
+
+```text
+GET https://<deployment>.convex.site/api/v1/health
+```
+
+It returns a small JSON liveness response. Existing server, router, RADIUS, and
+payment callback routes are also available under `/api`; use their bearer-token
+authentication requirements as documented with each integration.
+
+Backend functions can call `internal.servers.requestRemoteApi` to make a
+server-to-server REST request. It targets the HTTPS hostname configured for a
+registered network server, authenticates with that server's registration token,
+and only permits `/api/v1/...` paths. Redirects are not followed; requests time
+out after 10 seconds and are limited to 64 KiB, with responses limited to 1 MiB.
+The remote host must serve its API over HTTPS on port 443 (for example, through
+a TLS reverse proxy). This is an internal function, not a public proxy: any
+future public endpoint that uses it must authenticate and authorize its caller.
+
 ## Backend roles and initial administrator
 
 Convex checks roles on the server for protected data queries and mutations.

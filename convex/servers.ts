@@ -1,5 +1,12 @@
 import { v, ConvexError } from "convex/values";
-import { internalMutation, internalQuery, mutation, query } from "./_generated/server";
+import {
+  internalAction,
+  internalMutation,
+  internalQuery,
+  mutation,
+  query,
+} from "./_generated/server";
+import { internal } from "./_generated/api";
 import { applyPeerHandshakes } from "./router_health.ts";
 import { requireRole } from "./authorization";
 
@@ -15,6 +22,99 @@ function randomHex(bytes: number): string {
 
 function badRequest(message: string): ConvexError<{ message: string; code: string }> {
   return new ConvexError({ message, code: "BAD_REQUEST" });
+}
+
+const REMOTE_API_PATH_PATTERN = /^\/api\/v1(?:\/[A-Za-z0-9_-]+)*$/;
+const MAX_REMOTE_REQUEST_BYTES = 65_536;
+const MAX_REMOTE_RESPONSE_BYTES = 1_048_576;
+const REMOTE_REQUEST_TIMEOUT_MS = 10_000;
+
+function isPrivateIpv4(hostname: string): boolean {
+  const octets = hostname.split(".").map(Number);
+  if (octets.length !== 4 || octets.some((octet) => !Number.isInteger(octet) || octet > 255)) {
+    return false;
+  }
+
+  const [first, second, third] = octets;
+  return (
+    first === 0 ||
+    first === 10 ||
+    first === 127 ||
+    first >= 224 ||
+    (first === 100 && second >= 64 && second <= 127) ||
+    (first === 169 && second === 254) ||
+    (first === 172 && second >= 16 && second <= 31) ||
+    (first === 192 && (second === 0 || second === 168)) ||
+    (first === 198 && (second === 18 || second === 19 || second === 51 && third === 100)) ||
+    (first === 203 && second === 0 && third === 113)
+  );
+}
+
+function remoteApiBaseUrl(endpointHost: string): URL {
+  let url: URL;
+  try {
+    url = new URL(`https://${endpointHost}/`);
+  } catch {
+    throw new ConvexError({
+      code: "FAILED_PRECONDITION",
+      message: "The remote server does not have a valid HTTPS hostname",
+    });
+  }
+
+  const hostname = url.hostname.toLowerCase();
+  if (
+    url.protocol !== "https:" ||
+    url.port ||
+    hostname === "localhost" ||
+    hostname.endsWith(".localhost") ||
+    hostname.endsWith(".local") ||
+    hostname.endsWith(".internal") ||
+    isPrivateIpv4(hostname)
+  ) {
+    throw new ConvexError({
+      code: "FAILED_PRECONDITION",
+      message: "Remote server requests require a public HTTPS hostname",
+    });
+  }
+  return url;
+}
+
+async function readRemoteResponse(
+  response: Response,
+  controller: AbortController,
+): Promise<string> {
+  const declaredLength = Number(response.headers.get("content-length"));
+  if (Number.isFinite(declaredLength) && declaredLength > MAX_REMOTE_RESPONSE_BYTES) {
+    controller.abort();
+    throw new ConvexError({
+      code: "BAD_GATEWAY",
+      message: "The remote server response exceeded the 1 MiB limit",
+    });
+  }
+
+  if (!response.body) return "";
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let byteLength = 0;
+  let text = "";
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      byteLength += value.byteLength;
+      if (byteLength > MAX_REMOTE_RESPONSE_BYTES) {
+        controller.abort();
+        throw new ConvexError({
+          code: "BAD_GATEWAY",
+          message: "The remote server response exceeded the 1 MiB limit",
+        });
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+    return text + decoder.decode();
+  } finally {
+    reader.releaseLock();
+  }
 }
 
 /** Parses "10.200.0.0/24" and returns the server's tunnel IP ("10.200.0.1"). */
@@ -125,6 +225,123 @@ export const findByToken = internalQuery({
       .withIndex("by_registration_token", (q) => q.eq("registrationToken", args.token))
       .unique();
     return server ? server._id : null;
+  },
+});
+
+export const getRemoteApiTarget = internalQuery({
+  args: { id: v.id("network_servers") },
+  handler: async (ctx, args) => {
+    const server = await ctx.db.get(args.id);
+    if (!server?.registeredAt) return null;
+    return {
+      endpointHost: server.endpointHost,
+      registrationToken: server.registrationToken,
+    };
+  },
+});
+
+export const requestRemoteApi = internalAction({
+  args: {
+    id: v.id("network_servers"),
+    path: v.string(),
+    method: v.union(
+      v.literal("GET"),
+      v.literal("POST"),
+      v.literal("PUT"),
+      v.literal("PATCH"),
+      v.literal("DELETE"),
+    ),
+    query: v.optional(v.record(v.string(), v.string())),
+    body: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    if (args.path.length > 2048 || !REMOTE_API_PATH_PATTERN.test(args.path)) {
+      throw badRequest("Remote API paths must be under /api/v1 and contain no query string");
+    }
+    if (args.method === "GET" && args.body !== undefined) {
+      throw badRequest("GET requests cannot include a body");
+    }
+
+    if (args.body !== undefined) {
+      if (new TextEncoder().encode(args.body).byteLength > MAX_REMOTE_REQUEST_BYTES) {
+        throw badRequest("Remote API request bodies are limited to 64 KiB");
+      }
+      try {
+        JSON.parse(args.body);
+      } catch {
+        throw badRequest("Remote API request bodies must be valid JSON");
+      }
+    }
+
+    const target = await ctx.runQuery(internal.servers.getRemoteApiTarget, {
+      id: args.id,
+    });
+    if (!target) {
+      throw new ConvexError({
+        code: "NOT_FOUND",
+        message: "The network server has not registered yet",
+      });
+    }
+
+    const url = remoteApiBaseUrl(target.endpointHost);
+    url.pathname = args.path;
+    for (const [key, value] of Object.entries(args.query ?? {})) {
+      url.searchParams.set(key, value);
+    }
+    if (url.toString().length > 8192) {
+      throw badRequest("Remote API URLs are limited to 8 KiB");
+    }
+
+    const headers = new Headers({
+      Accept: "application/json",
+      Authorization: `Bearer ${target.registrationToken}`,
+    });
+    if (args.body !== undefined) headers.set("Content-Type", "application/json");
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), REMOTE_REQUEST_TIMEOUT_MS);
+    try {
+      let response: Response;
+      try {
+        response = await fetch(url, {
+          method: args.method,
+          headers,
+          body: args.body,
+          redirect: "manual",
+          signal: controller.signal,
+        });
+      } catch {
+        throw new ConvexError({
+          code: "UNAVAILABLE",
+          message: controller.signal.aborted
+            ? "The remote server request timed out"
+            : "Could not connect to the remote server",
+        });
+      }
+
+      let body: string;
+      try {
+        body = await readRemoteResponse(response, controller);
+      } catch (error) {
+        if (error instanceof ConvexError) throw error;
+        if (controller.signal.aborted) {
+          throw new ConvexError({
+            code: "UNAVAILABLE",
+            message: "The remote server request timed out or exceeded its response limit",
+          });
+        }
+        throw error;
+      }
+
+      return {
+        status: response.status,
+        ok: response.ok,
+        contentType: response.headers.get("content-type"),
+        body,
+      };
+    } finally {
+      clearTimeout(timeout);
+    }
   },
 });
 

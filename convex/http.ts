@@ -12,6 +12,14 @@ const http = httpRouter();
 registerServerRoutes(http);
 registerRouterRoutes(http);
 
+http.route({
+  path: "/api/v1/health",
+  method: "GET",
+  handler: httpAction(async () =>
+    jsonResponse({ ok: true, service: "isp-billing-api", apiVersion: "v1" }),
+  ),
+});
+
 // RADIUS endpoints expose subscriber credentials, so only a registered network
 // server (holding its token) may call them.
 async function getRegisteredServerId(ctx: ActionCtx, req: Request): Promise<Id<"network_servers"> | null> {
