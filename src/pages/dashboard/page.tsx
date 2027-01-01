@@ -6,8 +6,10 @@ import StatsCard from "./_components/stats-card.tsx";
 import RevenueChart from "./_components/revenue-chart.tsx";
 import SubscriberDonut from "./_components/subscriber-donut.tsx";
 import RecentTransactions from "./_components/recent-transactions.tsx";
+import NetworkPulse from "./_components/network-pulse.tsx";
 import { useAuth } from "@/hooks/use-auth.ts";
 import { Skeleton } from "@/components/ui/skeleton.tsx";
+import { Link } from "react-router-dom";
 import {
   Users,
   DollarSign,
@@ -16,8 +18,10 @@ import {
   WifiOff,
   TicketCheck,
   RefreshCw,
+  Activity,
   Database,
   Server,
+  ArrowUpRight,
 } from "lucide-react";
 import { motion } from "motion/react";
 
@@ -29,6 +33,10 @@ function DashboardInner() {
   const subscriberBreakdown = useQuery(api.dashboard.getSubscriberBreakdown, {});
 
   const isLoading = stats === undefined || revenueData === undefined;
+  const networkAvailability =
+    stats && stats.totalNetworkDevices > 0
+      ? Math.min(100, Math.round((stats.onlineDevices / stats.totalNetworkDevices) * 100))
+      : 0;
 
   const greeting = (() => {
     const hour = new Date().getHours();
@@ -44,7 +52,6 @@ function DashboardInner() {
       icon: Users,
       iconBg: "bg-cyan-400/10 border-cyan-400/20",
       iconColor: "text-cyan-400",
-      glowColor: "rgba(0,200,255,0.06)",
       trend: { value: 11.0, isPositive: true },
       subStats: stats
         ? `${stats.pppoeCount} PPPoE · ${stats.hotspotCount} Hotspot`
@@ -56,7 +63,6 @@ function DashboardInner() {
       icon: DollarSign,
       iconBg: "bg-green-400/10 border-green-400/20",
       iconColor: "text-green-400",
-      glowColor: "rgba(74,222,128,0.06)",
       trend: { value: 100.0, isPositive: true },
       subStats: stats ? `Today Ksh ${stats.todayRevenue.toLocaleString()}` : undefined,
       prefix: "Ksh",
@@ -67,7 +73,6 @@ function DashboardInner() {
       icon: AlertCircle,
       iconBg: "bg-amber-400/10 border-amber-400/20",
       iconColor: "text-amber-400",
-      glowColor: "rgba(251,191,36,0.06)",
       subStats: stats
         ? stats.outstandingAmount > 0
           ? `Ksh ${stats.outstandingAmount.toLocaleString()} outstanding`
@@ -80,7 +85,6 @@ function DashboardInner() {
       icon: Wifi,
       iconBg: "bg-primary/10 border-primary/20",
       iconColor: "text-primary",
-      glowColor: "rgba(0,200,255,0.06)",
       trend: { value: 12.0, isPositive: true },
       subStats: stats
         ? `${Math.round(stats.totalSubscribers > 0 ? (stats.onlineSubscribers / stats.totalSubscribers) * 100 : 0)}% of total`
@@ -92,7 +96,6 @@ function DashboardInner() {
       icon: WifiOff,
       iconBg: "bg-red-400/10 border-red-400/20",
       iconColor: "text-red-400",
-      glowColor: "rgba(248,113,113,0.06)",
       subStats: stats
         ? `${stats.expiredSubscribers} expired devices`
         : undefined,
@@ -103,7 +106,6 @@ function DashboardInner() {
       icon: TicketCheck,
       iconBg: "bg-accent/10 border-accent/20",
       iconColor: "text-accent",
-      glowColor: "rgba(167,139,250,0.06)",
       subStats: stats
         ? `${stats.totalNetworkDevices} total devices`
         : undefined,
@@ -111,30 +113,81 @@ function DashboardInner() {
   ];
 
   return (
-    <div className="p-4 lg:p-6 space-y-6">
-      {/* Header */}
+    <div className="mx-auto max-w-[1800px] space-y-6 p-4 sm:p-5 lg:p-7">
+      {/* Operations overview */}
       <motion.div
         initial={{ opacity: 0, y: -10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3 }}
-        className="flex items-start justify-between flex-wrap gap-3"
+        className="dashboard-hero"
       >
-        <div>
-          <h2 className="text-xl font-bold text-foreground">Dashboard</h2>
-          <p className="text-sm text-muted-foreground mt-0.5">
-            {greeting}, {user?.profile?.name ?? "Operator"} — here's what's happening today.
-          </p>
+        <div className="dashboard-hero-main">
+          <div className="dashboard-hero-heading">
+            <div>
+              <p className="dashboard-overline"><span className="dashboard-live-dot" /> NETWORK OPERATIONS CENTER</p>
+              <h2>{greeting}, {user?.profile?.name ?? "Operator"}</h2>
+              <p className="dashboard-hero-description">
+                Your network at a glance. Here’s what’s happening today.
+              </p>
+            </div>
+            <div className="dashboard-hero-actions">
+              <select aria-label="Select dashboard period" className="dashboard-period-select">
+                <option>This Month</option>
+                <option>Last Month</option>
+                <option>Last 3 Months</option>
+                <option>This Year</option>
+              </select>
+              <button
+                aria-label="Refresh dashboard"
+                className="dashboard-refresh-button"
+                onClick={() => window.location.reload()}
+              >
+                <RefreshCw size={16} />
+              </button>
+            </div>
+          </div>
+          <div className="dashboard-hero-footer">
+            <div className="dashboard-hero-note">
+              <span className="dashboard-hero-mark"><Activity size={15} /></span>
+              <span>One connected view of your subscribers, billing, and infrastructure.</span>
+            </div>
+            <Link to="/network" className="dashboard-network-link">
+              Open network <ArrowUpRight size={15} />
+            </Link>
+          </div>
         </div>
-        <div className="flex items-center gap-2">
-          <select className="rounded-lg border border-border bg-card text-sm text-foreground px-3 py-1.5 focus:outline-none focus:border-primary/50 transition-colors">
-            <option>This Month</option>
-            <option>Last Month</option>
-            <option>Last 3 Months</option>
-            <option>This Year</option>
-          </select>
-          <button className="rounded-lg border border-border bg-card p-1.5 text-muted-foreground hover:text-primary hover:border-primary/50 transition-colors">
-            <RefreshCw size={16} />
-          </button>
+        <div className="dashboard-health-card">
+          <div className="dashboard-health-heading">
+            <span>DEVICE AVAILABILITY</span>
+            <span className="dashboard-health-pulse"><i /> LIVE</span>
+          </div>
+          <div className="dashboard-health-ring-wrap">
+            <svg viewBox="0 0 100 100" className="dashboard-health-ring" role="img" aria-label={`${networkAvailability}% of network devices online`}>
+              <defs>
+                <linearGradient id="health-ring-gradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="oklch(0.78 0.13 205)" />
+                  <stop offset="100%" stopColor="oklch(0.72 0.16 290)" />
+                </linearGradient>
+              </defs>
+              <circle className="dashboard-health-track" cx="50" cy="50" r="40" />
+              <circle
+                className="dashboard-health-progress"
+                cx="50"
+                cy="50"
+                r="40"
+                strokeDasharray="251.2"
+                strokeDashoffset={251.2 * (1 - networkAvailability / 100)}
+              />
+            </svg>
+            <div className="dashboard-health-value">
+              <strong>{stats ? `${networkAvailability}%` : "—"}</strong>
+              <span>available</span>
+            </div>
+          </div>
+          <div className="dashboard-health-foot">
+            <span><i /> {stats?.onlineDevices ?? 0} online</span>
+            <span>{stats?.totalNetworkDevices ?? 0} devices</span>
+          </div>
         </div>
       </motion.div>
 
@@ -143,14 +196,17 @@ function DashboardInner() {
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3, delay: 0.1 }}
-        className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3"
+        className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6"
       >
         {cards.map((card, i) => (
-          <StatsCard
+          <motion.div
             key={card.title}
-            {...card}
-            loading={isLoading}
-          />
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.35, delay: i * 0.055 }}
+          >
+            <StatsCard {...card} loading={isLoading} />
+          </motion.div>
         ))}
       </motion.div>
 
@@ -159,10 +215,10 @@ function DashboardInner() {
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3, delay: 0.2 }}
-        className="grid grid-cols-1 lg:grid-cols-3 gap-4"
+        className="grid grid-cols-1 gap-4 lg:grid-cols-3"
       >
         {/* Revenue Chart */}
-        <div className="lg:col-span-2 rounded-xl border border-border bg-card p-5">
+        <div className="glass-panel lg:col-span-2 rounded-2xl p-5 sm:p-6">
           <div className="flex items-center justify-between mb-4">
             <div>
               <h3 className="text-sm font-semibold text-foreground">Revenue</h3>
@@ -189,7 +245,7 @@ function DashboardInner() {
         </div>
 
         {/* Subscriber Donut */}
-        <div className="rounded-xl border border-border bg-card p-5">
+        <div className="glass-panel rounded-2xl p-5 sm:p-6">
           <div className="mb-2">
             <h3 className="text-sm font-semibold text-foreground">Subscriber Status</h3>
             <p className="text-xs text-muted-foreground mt-0.5">Current distribution</p>
@@ -230,30 +286,30 @@ function DashboardInner() {
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3, delay: 0.3 }}
-        className="grid grid-cols-1 lg:grid-cols-3 gap-4"
+        className="grid grid-cols-1 gap-4 lg:grid-cols-3"
       >
         {/* Recent Transactions */}
-        <div className="lg:col-span-2 rounded-xl border border-border bg-card p-5">
+        <div className="glass-panel lg:col-span-2 rounded-2xl p-5 sm:p-6">
           <div className="flex items-center justify-between mb-4">
             <div>
               <h3 className="text-sm font-semibold text-foreground">Recent Transactions</h3>
               <p className="text-xs text-muted-foreground mt-0.5">Latest payment activity</p>
             </div>
-            <a
-              href="/transactions"
-              className="text-xs text-primary hover:text-primary/80 transition-colors font-medium"
+            <Link
+              to="/transactions"
+              className="text-xs font-medium text-primary transition-colors hover:text-primary/80"
             >
               View all →
-            </a>
+            </Link>
           </div>
           <RecentTransactions data={recentTx ?? []} loading={recentTx === undefined} />
         </div>
 
         {/* Quick Stats */}
-        <div className="rounded-xl border border-border bg-card p-5 space-y-4">
+        <div className="glass-panel space-y-4 rounded-2xl p-5 sm:p-6">
           <div>
-            <h3 className="text-sm font-semibold text-foreground">System Overview</h3>
-            <p className="text-xs text-muted-foreground mt-0.5">Infrastructure health</p>
+            <h3 className="text-sm font-semibold text-foreground">Network pulse</h3>
+            <p className="mt-0.5 text-xs text-muted-foreground">Live connectivity snapshot</p>
           </div>
 
           {isLoading ? (
@@ -264,6 +320,11 @@ function DashboardInner() {
             </div>
           ) : (
             <div className="space-y-3">
+              <NetworkPulse
+                totalDevices={stats?.totalNetworkDevices ?? 0}
+                onlineDevices={stats?.onlineDevices ?? 0}
+                onlineSubscribers={stats?.onlineSubscribers ?? 0}
+              />
               {[
                 {
                   label: "Network Devices",

@@ -41,7 +41,7 @@ export default function AppLayout() {
       </Unauthenticated>
 
       <Authenticated>
-        <div className="flex h-screen overflow-hidden bg-background">
+        <div className="app-shell flex h-screen overflow-hidden bg-background">
           <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
           <div className="flex flex-1 flex-col overflow-hidden min-w-0">

@@ -8,7 +8,6 @@ type StatsCardProps = {
   icon: React.ComponentType<{ size?: number; className?: string }>;
   iconBg: string;
   iconColor: string;
-  glowColor: string;
   trend?: { value: number; isPositive: boolean };
   subStats?: string;
   loading?: boolean;
@@ -21,7 +20,6 @@ export default function StatsCard({
   icon: Icon,
   iconBg,
   iconColor,
-  glowColor,
   trend,
   subStats,
   loading = false,
@@ -40,29 +38,27 @@ export default function StatsCard({
   return (
     <div
       className={cn(
-        "relative rounded-xl border border-border bg-card p-4 overflow-hidden",
-        "transition-all duration-300 hover:border-opacity-80 group",
-        `hover:shadow-[0_0_20px_${glowColor}]`,
+        "dashboard-kpi glass-panel relative rounded-2xl p-4 overflow-hidden group",
       )}
     >
       {/* Subtle gradient glow top-right */}
       <div
         className={cn(
-          "absolute -top-6 -right-6 h-16 w-16 rounded-full opacity-20 blur-xl transition-opacity group-hover:opacity-30",
+          "absolute -top-8 -right-8 h-24 w-24 rounded-full opacity-25 blur-2xl transition-opacity group-hover:opacity-45",
           iconBg,
         )}
       />
 
       <div className="flex items-start justify-between">
         <div className="space-y-1 min-w-0 flex-1 mr-3">
-          <p className="text-xs font-medium uppercase tracking-widest text-muted-foreground truncate">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground truncate">
             {title}
           </p>
           <div className="flex items-baseline gap-1.5">
             {prefix && (
               <span className="text-sm font-semibold text-muted-foreground">{prefix}</span>
             )}
-            <p className="text-2xl font-bold text-foreground leading-none">
+            <p className="text-[1.7rem] font-semibold tracking-tight text-foreground leading-none tabular-nums">
               {typeof value === "number" ? value.toLocaleString() : value}
             </p>
           </div>
@@ -85,7 +81,7 @@ export default function StatsCard({
         {/* Icon */}
         <div
           className={cn(
-            "shrink-0 flex h-10 w-10 items-center justify-center rounded-lg border",
+            "shrink-0 flex h-10 w-10 items-center justify-center rounded-xl border shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]",
             iconBg,
             "border-current/20",
           )}

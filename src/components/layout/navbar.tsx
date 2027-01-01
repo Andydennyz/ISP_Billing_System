@@ -27,7 +27,7 @@ export default function Navbar({ onMenuToggle, title = "Dashboard" }: NavbarProp
   };
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border bg-background/80 backdrop-blur-md px-4 lg:px-6">
+    <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border/70 bg-background/65 backdrop-blur-xl px-4 lg:px-6">
       {/* Menu toggle (mobile) */}
       <button
         onClick={onMenuToggle}
@@ -38,7 +38,7 @@ export default function Navbar({ onMenuToggle, title = "Dashboard" }: NavbarProp
 
       {/* Page title */}
       <div className="flex items-center gap-2">
-        <h1 className="text-lg font-bold tracking-tight text-foreground hidden lg:block">
+        <h1 className="max-w-[35vw] truncate text-sm font-bold tracking-tight text-foreground sm:max-w-none sm:text-lg">
           {title}
         </h1>
         <div className="hidden lg:block h-4 w-px bg-border mx-1" />
@@ -114,7 +114,7 @@ export default function Navbar({ onMenuToggle, title = "Dashboard" }: NavbarProp
       <Authenticated>
         <button
           onClick={() => removeUser()}
-          className="text-xs text-muted-foreground hover:text-destructive transition-colors px-2 py-1 rounded-md hover:bg-destructive/10"
+          className="hidden rounded-md px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive sm:block"
         >
           Sign out
         </button>
