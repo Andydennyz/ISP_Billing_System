@@ -41,15 +41,15 @@ export default function AppLayout() {
       </Unauthenticated>
 
       <Authenticated>
-        <div className="app-shell flex h-screen overflow-hidden bg-background">
+        <div className="app-shell flex h-dvh overflow-hidden bg-background">
           <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
-          <div className="flex flex-1 flex-col overflow-hidden min-w-0">
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
             <Navbar
               onMenuToggle={() => setSidebarOpen((prev) => !prev)}
               title={currentTitle}
             />
-            <main className="flex-1 overflow-y-auto">
+            <main className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain">
               <Outlet />
             </main>
           </div>
