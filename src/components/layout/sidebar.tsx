@@ -108,7 +108,7 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
       {/* Sidebar */}
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex w-[260px] flex-col bg-sidebar border-r border-sidebar-border",
+          "fixed inset-y-0 left-0 z-50 flex w-[260px] flex-col bg-sidebar/90 backdrop-blur-2xl border-r border-sidebar-border shadow-[16px_0_48px_rgba(0,0,0,0.18)]",
           "transition-transform duration-300 ease-in-out",
           open ? "translate-x-0" : "-translate-x-full",
           "lg:translate-x-0 lg:static lg:z-auto",
@@ -117,14 +117,14 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
         {/* Logo */}
         <div className="flex h-16 items-center justify-between px-5 border-b border-sidebar-border">
           <div className="flex items-center gap-2.5">
-            <div className="relative flex h-8 w-8 items-center justify-center rounded-lg bg-primary/15 border border-primary/30">
+            <div className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-primary/25 to-accent/20 border border-primary/30 shadow-[0_0_22px_rgba(73,208,245,0.14)]">
               <Zap size={16} className="text-primary" />
               <div className="absolute inset-0 rounded-lg bg-primary/5 blur-sm" />
             </div>
             <div>
-              <p className="text-sm font-bold tracking-wide text-foreground">NetAdmin</p>
-              <p className="text-[10px] font-medium tracking-widest text-primary uppercase">
-                Operator Portal
+              <p className="text-sm font-bold tracking-wide text-foreground">ISP Billing</p>
+              <p className="text-[10px] font-medium tracking-[0.18em] text-primary uppercase">
+                Network console
               </p>
             </div>
           </div>
@@ -150,13 +150,13 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
                 to={item.href}
                 onClick={onClose}
                 className={cn(
-                  "group relative flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium",
+                  "group relative flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium",
                   "transition-all duration-200 cursor-pointer",
                   isActive
                     ? [
-                        "bg-gradient-to-r from-primary/20 to-transparent",
+                        "bg-gradient-to-r from-primary/15 via-primary/[0.07] to-transparent",
                         "text-primary border-l-2 border-primary",
-                        "shadow-[0_0_15px_rgba(0,200,255,0.08)]",
+                        "shadow-[inset_0_0_20px_rgba(73,208,245,0.04),0_0_20px_rgba(73,208,245,0.07)]",
                       ]
                     : [
                         "text-muted-foreground border-l-2 border-transparent",
