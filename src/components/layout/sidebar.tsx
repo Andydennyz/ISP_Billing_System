@@ -38,6 +38,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu.tsx";
 import { toast } from "sonner";
+import { preloadPage } from "@/lib/lazy-pages.tsx";
 
 type NavItem = {
   icon: React.ComponentType<{ className?: string; size?: number }>;
@@ -84,6 +85,12 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
     onClose();
   };
 
+  const preloadOnIntent = (path: string) => {
+    void preloadPage(path).catch((error: unknown) => {
+      console.error(`Could not preload ${path}`, error);
+    });
+  };
+
   const handleSignOut = async () => {
     try {
       await removeUser();
@@ -100,7 +107,7 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
       {/* Mobile overlay */}
       {open && (
         <div
-          className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm lg:hidden"
+          className="app-sidebar-overlay fixed inset-0 z-40 bg-black/60 lg:hidden"
           onClick={onClose}
         />
       )}
@@ -108,8 +115,8 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
       {/* Sidebar */}
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex w-[260px] flex-col bg-sidebar/90 backdrop-blur-2xl border-r border-sidebar-border shadow-[16px_0_48px_rgba(0,0,0,0.18)]",
-          "transition-transform duration-300 ease-in-out",
+          "app-sidebar fixed inset-y-0 left-0 z-50 flex w-[260px] flex-col bg-sidebar/90 backdrop-blur-md border-r border-sidebar-border shadow-[16px_0_48px_rgba(0,0,0,0.18)]",
+          "transition-transform duration-200 ease-out",
           open ? "translate-x-0" : "-translate-x-full",
           "lg:translate-x-0 lg:static lg:z-auto",
         )}
@@ -149,9 +156,11 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
                 key={item.href}
                 to={item.href}
                 onClick={onClose}
+                onPointerEnter={() => preloadOnIntent(item.href)}
+                onFocus={() => preloadOnIntent(item.href)}
                 className={cn(
                   "group relative flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium",
-                  "transition-all duration-200 cursor-pointer",
+                  "transition-colors duration-150 cursor-pointer",
                   isActive
                     ? [
                         "bg-gradient-to-r from-primary/15 via-primary/[0.07] to-transparent",

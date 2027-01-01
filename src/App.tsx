@@ -1,29 +1,23 @@
 import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { Suspense, type ReactNode } from "react";
 import { DefaultProviders } from "./components/providers/default.tsx";
-import AuthCallback from "./pages/auth/Callback.tsx";
 import AppLayout from "./components/layout/app-layout.tsx";
+import { pages } from "./lib/lazy-pages.tsx";
+import { Spinner } from "./components/ui/spinner.tsx";
 
-// Pages
-import Index from "./pages/Index.tsx";
-import NotFound from "./pages/NotFound.tsx";
-import DashboardPage from "./pages/dashboard/page.tsx";
-import SubscribersPage from "./pages/subscribers/page.tsx";
-import NetworkPage from "./pages/network/page.tsx";
-import PackagesPage from "./pages/packages/page.tsx";
-import FinancialsPage from "./pages/financials/page.tsx";
-import TransactionsPage from "./pages/transactions/page.tsx";
-import BillingPage from "./pages/billing/page.tsx";
-import TicketsPage from "./pages/tickets/page.tsx";
-import SmsReportsPage from "./pages/sms-reports/page.tsx";
-import SettingsPage from "./pages/settings/page.tsx";
-import OnboardingPage from "./pages/onboarding/page.tsx";
-import WhatsNewPage from "./pages/whats-new/page.tsx";
-import FeatureRequestsPage from "./pages/feature-requests/page.tsx";
-import ReportsPage from "./pages/reports/page.tsx";
-import RoutersPage from "./pages/routers/page.tsx";
-import SessionsPage from "./pages/sessions/page.tsx";
-import RadiusLogsPage from "./pages/radius-logs/page.tsx";
-import ClientPortalPage from "./pages/portal/page.tsx";
+function loadPage(element: ReactNode) {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-[40vh] items-center justify-center" aria-live="polite">
+          <Spinner className="size-6" />
+        </div>
+      }
+    >
+      {element}
+    </Suspense>
+  );
+}
 
 export default function App() {
   return (
@@ -31,37 +25,37 @@ export default function App() {
       <BrowserRouter>
         <Routes>
           {/* Auth callback — outside layout */}
-          <Route path="/auth/callback" element={<AuthCallback />} />
+          <Route path="/auth/callback" element={loadPage(<pages.authCallback />)} />
 
           {/* Landing page — outside layout */}
-          <Route path="/" element={<Index />} />
+          <Route path="/" element={loadPage(<pages.index />)} />
 
           {/* Subscriber-facing portal — uses its own layout and permissions */}
-          <Route path="/portal" element={<ClientPortalPage />} />
+          <Route path="/portal" element={loadPage(<pages.portal />)} />
 
           {/* App layout — all dashboard routes */}
           <Route element={<AppLayout />}>
-            <Route path="/dashboard" element={<DashboardPage />} />
-            <Route path="/subscribers" element={<SubscribersPage />} />
-            <Route path="/network" element={<NetworkPage />} />
-            <Route path="/packages" element={<PackagesPage />} />
-            <Route path="/financials" element={<FinancialsPage />} />
-            <Route path="/transactions" element={<TransactionsPage />} />
-            <Route path="/billing" element={<BillingPage />} />
-            <Route path="/tickets" element={<TicketsPage />} />
-            <Route path="/sms-reports" element={<SmsReportsPage />} />
-            <Route path="/settings" element={<SettingsPage />} />
-            <Route path="/onboarding" element={<OnboardingPage />} />
-            <Route path="/whats-new" element={<WhatsNewPage />} />
-            <Route path="/feature-requests" element={<FeatureRequestsPage />} />
-            <Route path="/reports" element={<ReportsPage />} />
-            <Route path="/routers" element={<RoutersPage />} />
-            <Route path="/sessions" element={<SessionsPage />} />
-            <Route path="/radius-logs" element={<RadiusLogsPage />} />
+            <Route path="/dashboard" element={loadPage(<pages.dashboard />)} />
+            <Route path="/subscribers" element={loadPage(<pages.subscribers />)} />
+            <Route path="/network" element={loadPage(<pages.network />)} />
+            <Route path="/packages" element={loadPage(<pages.packages />)} />
+            <Route path="/financials" element={loadPage(<pages.financials />)} />
+            <Route path="/transactions" element={loadPage(<pages.transactions />)} />
+            <Route path="/billing" element={loadPage(<pages.billing />)} />
+            <Route path="/tickets" element={loadPage(<pages.tickets />)} />
+            <Route path="/sms-reports" element={loadPage(<pages.smsReports />)} />
+            <Route path="/settings" element={loadPage(<pages.settings />)} />
+            <Route path="/onboarding" element={loadPage(<pages.onboarding />)} />
+            <Route path="/whats-new" element={loadPage(<pages.whatsNew />)} />
+            <Route path="/feature-requests" element={loadPage(<pages.featureRequests />)} />
+            <Route path="/reports" element={loadPage(<pages.reports />)} />
+            <Route path="/routers" element={loadPage(<pages.routers />)} />
+            <Route path="/sessions" element={loadPage(<pages.sessions />)} />
+            <Route path="/radius-logs" element={loadPage(<pages.radiusLogs />)} />
           </Route>
 
           {/* 404 */}
-          <Route path="*" element={<NotFound />} />
+          <Route path="*" element={loadPage(<pages.notFound />)} />
         </Routes>
       </BrowserRouter>
     </DefaultProviders>

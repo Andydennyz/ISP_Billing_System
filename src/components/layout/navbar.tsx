@@ -4,8 +4,6 @@ import { SignInButton } from "@/components/ui/signin.tsx";
 import { Authenticated, Unauthenticated } from "convex/react";
 import { useAuth } from "@/hooks/use-auth.ts";
 import { useTheme } from "next-themes";
-import { cn } from "@/lib/utils.ts";
-import { useState } from "react";
 import { Link } from "react-router-dom";
 import NotificationsBell from "./notifications-bell.tsx";
 
@@ -17,17 +15,13 @@ type NavbarProps = {
 export default function Navbar({ onMenuToggle, title = "Dashboard" }: NavbarProps) {
   const { removeUser } = useAuth();
   const { theme, setTheme } = useTheme();
-  const [isRefreshing, setIsRefreshing] = useState(false);
 
   const handleRefresh = () => {
-    setIsRefreshing(true);
-    setTimeout(() => {
-      window.location.reload();
-    }, 300);
+    window.location.reload();
   };
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border/70 bg-background/65 backdrop-blur-xl px-4 lg:px-6">
+    <header className="app-navbar sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border/70 bg-background/65 backdrop-blur-md px-4 lg:px-6">
       {/* Menu toggle (mobile) */}
       <button
         onClick={onMenuToggle}
@@ -99,12 +93,9 @@ export default function Navbar({ onMenuToggle, title = "Dashboard" }: NavbarProp
       {/* Refresh */}
       <button
         onClick={handleRefresh}
-        className="rounded-lg p-2 text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
+        className="group rounded-lg p-2 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
       >
-        <RefreshCw
-          size={17}
-          className={cn("transition-transform duration-500", isRefreshing && "animate-spin")}
-        />
+        <RefreshCw size={17} className="transition-transform duration-200 group-active:rotate-180" />
       </button>
 
       {/* Auth */}

@@ -18,8 +18,10 @@ import {
   WifiOff,
   TicketCheck,
   RefreshCw,
+  Activity,
   Database,
   Server,
+  ArrowUpRight,
 } from "lucide-react";
 import { motion } from "motion/react";
 
@@ -31,6 +33,10 @@ function DashboardInner() {
   const subscriberBreakdown = useQuery(api.dashboard.getSubscriberBreakdown, {});
 
   const isLoading = stats === undefined || revenueData === undefined;
+  const networkAvailability =
+    stats && stats.totalNetworkDevices > 0
+      ? Math.min(100, Math.round((stats.onlineDevices / stats.totalNetworkDevices) * 100))
+      : 0;
 
   const greeting = (() => {
     const hour = new Date().getHours();
@@ -108,34 +114,80 @@ function DashboardInner() {
 
   return (
     <div className="mx-auto max-w-[1800px] space-y-6 p-4 sm:p-5 lg:p-7">
-      {/* Header */}
+      {/* Operations overview */}
       <motion.div
         initial={{ opacity: 0, y: -10 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3 }}
-        className="flex items-end justify-between flex-wrap gap-4"
+        transition={{ duration: 0.2 }}
+        className="dashboard-hero"
       >
-        <div>
-          <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.22em] text-primary/80">
-            ISP BILLING · OPERATIONS
-          </p>
-          <h2 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-            {greeting}, {user?.profile?.name ?? "Operator"}
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Your network at a glance. Here’s what’s happening today.
-          </p>
+        <div className="dashboard-hero-main">
+          <div className="dashboard-hero-heading">
+            <div>
+              <p className="dashboard-overline"><span className="dashboard-live-dot" /> NETWORK OPERATIONS CENTER</p>
+              <h2>{greeting}, {user?.profile?.name ?? "Operator"}</h2>
+              <p className="dashboard-hero-description">
+                Your network at a glance. Here’s what’s happening today.
+              </p>
+            </div>
+            <div className="dashboard-hero-actions">
+              <select aria-label="Select dashboard period" className="dashboard-period-select">
+                <option>This Month</option>
+                <option>Last Month</option>
+                <option>Last 3 Months</option>
+                <option>This Year</option>
+              </select>
+              <button
+                aria-label="Refresh dashboard"
+                className="dashboard-refresh-button"
+                onClick={() => window.location.reload()}
+              >
+                <RefreshCw size={16} />
+              </button>
+            </div>
+          </div>
+          <div className="dashboard-hero-footer">
+            <div className="dashboard-hero-note">
+              <span className="dashboard-hero-mark"><Activity size={15} /></span>
+              <span>One connected view of your subscribers, billing, and infrastructure.</span>
+            </div>
+            <Link to="/network" className="dashboard-network-link">
+              Open network <ArrowUpRight size={15} />
+            </Link>
+          </div>
         </div>
-        <div className="flex items-center gap-2">
-          <select className="rounded-xl border border-border/80 bg-card/80 px-3 py-2 text-sm text-foreground shadow-sm backdrop-blur-md transition-colors focus:border-primary/50 focus:outline-none">
-            <option>This Month</option>
-            <option>Last Month</option>
-            <option>Last 3 Months</option>
-            <option>This Year</option>
-          </select>
-          <button aria-label="Refresh dashboard" className="rounded-xl border border-border/80 bg-card/80 p-2 text-muted-foreground shadow-sm backdrop-blur-md transition-colors hover:border-primary/50 hover:text-primary">
-            <RefreshCw size={16} />
-          </button>
+        <div className="dashboard-health-card">
+          <div className="dashboard-health-heading">
+            <span>DEVICE AVAILABILITY</span>
+            <span className="dashboard-health-pulse"><i /> LIVE</span>
+          </div>
+          <div className="dashboard-health-ring-wrap">
+            <svg viewBox="0 0 100 100" className="dashboard-health-ring" role="img" aria-label={`${networkAvailability}% of network devices online`}>
+              <defs>
+                <linearGradient id="health-ring-gradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="oklch(0.78 0.13 205)" />
+                  <stop offset="100%" stopColor="oklch(0.72 0.16 290)" />
+                </linearGradient>
+              </defs>
+              <circle className="dashboard-health-track" cx="50" cy="50" r="40" />
+              <circle
+                className="dashboard-health-progress"
+                cx="50"
+                cy="50"
+                r="40"
+                strokeDasharray="251.2"
+                strokeDashoffset={251.2 * (1 - networkAvailability / 100)}
+              />
+            </svg>
+            <div className="dashboard-health-value">
+              <strong>{stats ? `${networkAvailability}%` : "—"}</strong>
+              <span>available</span>
+            </div>
+          </div>
+          <div className="dashboard-health-foot">
+            <span><i /> {stats?.onlineDevices ?? 0} online</span>
+            <span>{stats?.totalNetworkDevices ?? 0} devices</span>
+          </div>
         </div>
       </motion.div>
 
@@ -143,7 +195,7 @@ function DashboardInner() {
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3, delay: 0.1 }}
+        transition={{ duration: 0.2, delay: 0.04 }}
         className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6"
       >
         {cards.map((card, i) => (
@@ -151,7 +203,7 @@ function DashboardInner() {
             key={card.title}
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.35, delay: i * 0.055 }}
+            transition={{ duration: 0.2, delay: i * 0.025 }}
           >
             <StatsCard {...card} loading={isLoading} />
           </motion.div>
@@ -162,7 +214,7 @@ function DashboardInner() {
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3, delay: 0.2 }}
+        transition={{ duration: 0.2, delay: 0.08 }}
         className="grid grid-cols-1 gap-4 lg:grid-cols-3"
       >
         {/* Revenue Chart */}
@@ -233,7 +285,7 @@ function DashboardInner() {
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3, delay: 0.3 }}
+        transition={{ duration: 0.2, delay: 0.12 }}
         className="grid grid-cols-1 gap-4 lg:grid-cols-3"
       >
         {/* Recent Transactions */}
