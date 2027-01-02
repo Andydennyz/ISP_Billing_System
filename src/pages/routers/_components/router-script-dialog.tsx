@@ -129,9 +129,18 @@ export default function RouterScriptDialog({ routerId, onClose }: Props) {
               >
                 <Download className="w-4 h-4 mr-2" /> Download .rsc
               </Button>
+              <Button
+                variant="secondary"
+                className="cursor-pointer"
+                onClick={handleNewToken}
+                disabled={issuing}
+              >
+                {issuing ? <Spinner /> : <TerminalSquare className="w-4 h-4 mr-2" />}
+                Generate a fresh script
+              </Button>
             </div>
             <p className="text-xs text-muted-foreground">
-              The script works once. It contains a secret, so do not share it.
+              This replaces the current one-time setup token. Use the newly generated script and do not share it.
             </p>
           </>
         ) : (

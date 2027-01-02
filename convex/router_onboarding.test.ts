@@ -97,6 +97,21 @@ describe("router onboarding", () => {
     expect(await t.query(internal.router_onboarding.listPeersForServer, { token: "wrong" })).toBeNull();
   });
 
+  it("issues a fresh setup token before registration", async () => {
+    const { t, admin, serverId } = await setup();
+    const id = await admin.mutation(api.router_onboarding.create, { name: "Tower", serverId, pppoe: PPPOE, hotspot: null });
+    const oldToken = (await t.run((ctx) => ctx.db.get(id)))?.onboardingToken ?? "";
+
+    await admin.mutation(api.router_onboarding.issueNewToken, { id });
+    const newToken = (await t.run((ctx) => ctx.db.get(id)))?.onboardingToken ?? "";
+
+    expect(newToken).not.toBe(oldToken);
+    expect(await t.mutation(internal.router_onboarding.register, { token: oldToken, publicKey: ROUTER_KEY }))
+      .toMatchObject({ ok: false, status: 401 });
+    expect(await t.mutation(internal.router_onboarding.register, { token: newToken, publicKey: ROUTER_KEY }))
+      .toEqual({ ok: true, nasIdentifier: "tower" });
+  });
+
   it("rejects invalid keys and keys owned by another router", async () => {
     const { t, admin, serverId } = await setup();
     const a = await admin.mutation(api.router_onboarding.create, { name: "Alpha", serverId, pppoe: PPPOE, hotspot: null });
