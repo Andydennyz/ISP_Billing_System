@@ -176,6 +176,160 @@
   -webkit-backdrop-filter: blur(10px);
 }
 
+.app-surface {
+  border-color: oklch(0.78 0.035 220 / 0.19);
+  background:
+    radial-gradient(ellipse at 100% 0%, oklch(0.78 0.13 205 / 0.065), transparent 24rem),
+    linear-gradient(145deg, oklch(0.22 0.022 245 / 0.92), oklch(0.145 0.015 250 / 0.9));
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 0.075),
+    0 16px 42px oklch(0.04 0.008 250 / 0.24);
+  transition:
+    transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.app-shell main {
+  background:
+    radial-gradient(ellipse at 12% 0%, oklch(0.34 0.08 220 / 0.075), transparent 38rem),
+    radial-gradient(ellipse at 100% 38%, oklch(0.32 0.08 285 / 0.055), transparent 32rem);
+}
+
+.app-shell main h2 {
+  letter-spacing: -0.035em;
+}
+
+.app-shell main [class*="rounded-xl"][class*="border"][class*="bg-card"] {
+  border-color: oklch(0.78 0.035 220 / 0.18);
+  background:
+    radial-gradient(ellipse at 100% 0%, oklch(0.78 0.13 205 / 0.045), transparent 20rem),
+    linear-gradient(145deg, oklch(0.21 0.02 245 / 0.92), oklch(0.145 0.015 250 / 0.9));
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 0.06),
+    0 12px 34px oklch(0.04 0.008 250 / 0.2);
+  transition:
+    transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.app-shell main [class*="rounded-xl"][class*="border"][class*="bg-card"]:hover,
+.app-surface:hover {
+  transform: translateY(-2px);
+  border-color: oklch(0.78 0.13 205 / 0.34);
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 0.08),
+    0 16px 38px oklch(0.04 0.008 250 / 0.29),
+    0 0 22px oklch(0.78 0.13 205 / 0.055);
+}
+
+.app-shell main [data-slot="table-container"],
+.app-table-container {
+  border: 1px solid oklch(0.78 0.035 220 / 0.19);
+  border-radius: 16px;
+  background: linear-gradient(145deg, oklch(0.2 0.019 245 / 0.88), oklch(0.13 0.014 250 / 0.9));
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 0.055),
+    0 14px 38px oklch(0.04 0.008 250 / 0.2);
+}
+
+.app-shell main [data-slot="table"] {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.app-shell main [data-slot="table-head"] {
+  height: 42px;
+  background: oklch(0.78 0.13 205 / 0.045);
+}
+
+.app-shell main [data-slot="table-header"] [data-slot="table-row"]:hover {
+  background: oklch(0.78 0.13 205 / 0.045);
+}
+
+.app-shell main [data-slot="table-body"] [data-slot="table-row"]:hover {
+  background: oklch(0.78 0.13 205 / 0.065);
+}
+
+.app-shell main [data-slot="input"],
+.app-shell main [data-slot="textarea"],
+.app-shell main [data-slot="select-trigger"],
+.app-shell main input:not([type="checkbox"]):not([type="radio"]),
+.app-shell main select,
+.app-shell main textarea {
+  border-color: oklch(0.78 0.035 220 / 0.22);
+  background-color: oklch(0.11 0.014 250 / 0.55);
+}
+
+.app-shell main [data-slot="input"]:hover,
+.app-shell main [data-slot="textarea"]:hover,
+.app-shell main [data-slot="select-trigger"]:hover,
+.app-shell main input:not([type="checkbox"]):not([type="radio"]):hover,
+.app-shell main select:hover,
+.app-shell main textarea:hover {
+  border-color: oklch(0.78 0.13 205 / 0.38);
+}
+
+.app-shell main [data-slot="input"]:focus-visible,
+.app-shell main [data-slot="textarea"]:focus-visible,
+.app-shell main [data-slot="select-trigger"]:focus-visible,
+.app-shell main input:not([type="checkbox"]):not([type="radio"]):focus-visible,
+.app-shell main select:focus-visible,
+.app-shell main textarea:focus-visible {
+  border-color: oklch(0.78 0.13 205 / 0.72);
+  box-shadow: 0 0 0 3px oklch(0.78 0.13 205 / 0.12);
+}
+
+[data-slot="dialog-content"],
+[data-slot="sheet-content"],
+[data-slot="popover-content"],
+[data-slot="dropdown-menu-content"],
+[data-slot="dropdown-menu-sub-content"],
+[data-slot="select-content"] {
+  border-color: oklch(0.78 0.035 220 / 0.24);
+  background:
+    radial-gradient(ellipse at 100% 0%, oklch(0.78 0.13 205 / 0.08), transparent 24rem),
+    linear-gradient(145deg, oklch(0.21 0.022 245 / 0.98), oklch(0.13 0.015 250 / 0.99));
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 0.08),
+    0 24px 65px oklch(0.02 0.01 250 / 0.5);
+}
+
+[data-slot="dialog-content"],
+[data-slot="sheet-content"] {
+  border-radius: 18px;
+}
+
+[data-slot="dialog-overlay"],
+[data-slot="sheet-overlay"] {
+  background: oklch(0.035 0.008 250 / 0.78);
+  backdrop-filter: blur(5px);
+}
+
+[data-slot="tabs-list"] {
+  border: 1px solid oklch(0.78 0.035 220 / 0.16);
+  background: oklch(0.11 0.014 250 / 0.62);
+}
+
+[data-slot="tabs-trigger"][data-state="active"] {
+  border-color: oklch(0.78 0.13 205 / 0.24);
+  background: linear-gradient(135deg, oklch(0.78 0.13 205 / 0.17), oklch(0.72 0.16 290 / 0.09));
+  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.07), 0 3px 12px oklch(0.04 0.008 250 / 0.2);
+}
+
+[data-slot="button"] {
+  transition-duration: 140ms;
+}
+
+[data-slot="button"]:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+[data-slot="button"]:disabled {
+  cursor: not-allowed;
+}
+
 .dashboard-kpi {
   isolation: isolate;
   transform: perspective(900px) translateZ(0);
@@ -1586,6 +1740,7 @@
   .app-sidebar,
   .app-sidebar-overlay,
   .app-navbar,
+  .app-surface,
   .landing-nav,
   .landing-stats,
   .preview-window,
@@ -1609,9 +1764,16 @@
   }
 
   .dashboard-kpi,
+  .app-surface,
+  .app-shell main [class*="rounded-xl"][class*="border"][class*="bg-card"],
   .landing-feature-card,
   .preview-window {
     transition-duration: 120ms;
+  }
+
+  .app-surface:hover,
+  .app-shell main [class*="rounded-xl"][class*="border"][class*="bg-card"]:hover {
+    transform: none;
   }
 
   .dashboard-kpi:hover,
