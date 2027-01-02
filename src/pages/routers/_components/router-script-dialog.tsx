@@ -39,9 +39,12 @@ export default function RouterScriptDialog({ routerId, onClose }: Props) {
   const now = useNow(5000);
   const [copied, setCopied] = useState(false);
   const [issuing, setIssuing] = useState(false);
+  const [freshToken, setFreshToken] = useState<{ routerId: Id<"routers">; token: string } | null>(null);
 
-  const script = info?.onboardingToken
-    ? buildRouterOnboardingScript({ ...info, onboardingToken: info.onboardingToken })
+  const activeToken =
+    routerId && freshToken?.routerId === routerId ? freshToken.token : info?.onboardingToken;
+  const script = info && activeToken
+    ? buildRouterOnboardingScript({ ...info, onboardingToken: activeToken })
     : "";
 
   const checklist = info
@@ -72,8 +75,10 @@ export default function RouterScriptDialog({ routerId, onClose }: Props) {
     if (!routerId) return;
     setIssuing(true);
     try {
-      await issueNewToken({ id: routerId });
-      toast.success("New script ready");
+      const token = await issueNewToken({ id: routerId });
+      setFreshToken({ routerId, token });
+      setCopied(false);
+      toast.success("Fresh script generated. Copy the updated script before running it.");
     } catch {
       toast.error("Could not create a new script");
     } finally {

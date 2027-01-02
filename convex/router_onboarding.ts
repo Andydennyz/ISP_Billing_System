@@ -168,8 +168,9 @@ export const issueNewToken = mutation({
     if (!router || !router.serverId) {
       throw new ConvexError({ message: "Router not found", code: "NOT_FOUND" });
     }
-    await ctx.db.patch("routers", router._id, { onboardingToken: randomHex(32) });
-    return null;
+    const onboardingToken = randomHex(32);
+    await ctx.db.patch("routers", router._id, { onboardingToken });
+    return onboardingToken;
   },
 });
 

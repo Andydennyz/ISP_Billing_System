@@ -99,11 +99,11 @@ function registerSection(info: RouterScriptInfo): string {
 :local pubkey [/interface wireguard get [find name="wg-billing"] public-key]
 :local model [/system resource get board-name]
 :local body ("{\\"publicKey\\":\\"" . $pubkey . "\\",\\"model\\":\\"" . $model . "\\"}")
-:do {
+:onerror fetchError in={
   /tool fetch url="${info.siteUrl}/api/routers/register" http-method=post http-header-field="Authorization: Bearer ${info.onboardingToken},Content-Type: application/json" http-data=$body output=none
   :put "Registered with billing. The tunnel comes up within about a minute."
-} on-error={
-  :put "Setup applied, but registration failed. The script may have been used already: get a new one from the billing dashboard and run it again."
+} do={
+  :put ("Registration failed: " . $fetchError)
 }`;
 }
 

@@ -102,10 +102,11 @@ describe("router onboarding", () => {
     const id = await admin.mutation(api.router_onboarding.create, { name: "Tower", serverId, pppoe: PPPOE, hotspot: null });
     const oldToken = (await t.run((ctx) => ctx.db.get(id)))?.onboardingToken ?? "";
 
-    await admin.mutation(api.router_onboarding.issueNewToken, { id });
+    const issuedToken = await admin.mutation(api.router_onboarding.issueNewToken, { id });
     const newToken = (await t.run((ctx) => ctx.db.get(id)))?.onboardingToken ?? "";
 
     expect(newToken).not.toBe(oldToken);
+    expect(issuedToken).toBe(newToken);
     expect(await t.mutation(internal.router_onboarding.register, { token: oldToken, publicKey: ROUTER_KEY }))
       .toMatchObject({ ok: false, status: 401 });
     expect(await t.mutation(internal.router_onboarding.register, { token: newToken, publicKey: ROUTER_KEY }))

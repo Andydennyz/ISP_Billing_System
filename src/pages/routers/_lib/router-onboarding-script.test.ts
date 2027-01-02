@@ -25,6 +25,9 @@ describe("buildRouterOnboardingScript", () => {
     expect(script).toContain("/ip pool add name=billing-pppoe-pool ranges=10.100.0.2-10.100.255.254");
     expect(script).toContain("https://example.convex.site/api/routers/register");
     expect(script).toContain(`Bearer ${"t".repeat(64)}`);
+    expect(script).toContain(":onerror fetchError in={");
+    expect(script).toContain(':put ("Registration failed: " . $fetchError)');
+    expect(script).not.toContain("The script may have been used already");
     expect(script).not.toContain("billing-hotspot");
   });
 
