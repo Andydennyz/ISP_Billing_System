@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
 import { useForm } from "react-hook-form";
@@ -94,8 +94,14 @@ export default function ConnectRouterDialog({ open, onOpenChange, onCreated }: P
   const hotspotEnabled = watch("hotspotEnabled");
   const serverId = watch("serverId");
 
-  const readyServers = (servers ?? []).filter((s) => s.publicKey);
+  const readyServers = useMemo(() => (servers ?? []).filter((s) => s.publicKey), [servers]);
   const selectedServerId = serverId || (readyServers.length === 1 ? readyServers[0]._id : "");
+
+  useEffect(() => {
+    if (open && !serverId && readyServers.length === 1) {
+      setValue("serverId", readyServers[0]._id, { shouldValidate: true });
+    }
+  }, [open, readyServers, serverId, setValue]);
 
   const onSubmit = async (data: FormValues) => {
     const server = readyServers.find((s) => s._id === (data.serverId || selectedServerId));
